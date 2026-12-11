@@ -19,6 +19,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         list_tasks,
         get_task,
         running_queues,
+        get_locale,
+        languages,
         read_log,
         backup,
         restore,
@@ -467,6 +469,16 @@ async fn pick_file(app: AppHandle, filters: Option<Vec<(String, Vec<String>)>>) 
         d = d.add_filter(name, &e);
     }
     Ok(d.blocking_pick_file().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn get_locale(lang: String) -> std::collections::HashMap<String, String> {
+    crate::i18n::dict_map(&lang)
+}
+
+#[tauri::command]
+fn languages() -> Vec<(&'static str, &'static str)> {
+    crate::i18n::LANGUAGES.to_vec()
 }
 
 #[tauri::command]

@@ -48,7 +48,7 @@ Ký hiệu: ✅ đã xong · ⏸ hoãn · ⬜ chưa làm.
 | ✅ | Tiến trình trên thanh taskbar Windows | |
 | ✅ | Biểu đồ tốc độ trong cửa sổ tiến trình | |
 | ✅ | Thống kê: tổng đã tải hôm nay / tháng | |
-| ⏸ | Giao diện tiếng Anh (chọn trong Tùy chọn) | hoãn |
+| ✅ | Đa ngôn ngữ: Tiếng Việt, English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Русский, Português (Brasil), ไทย, Bahasa Indonesia | Tùy chọn → Giao diện; lần đầu theo ngôn ngữ Windows; đổi ngay không cần khởi động lại; extension theo ngôn ngữ trình duyệt |
 
 ## 4. Thêm tải
 | | Tính năng | Ghi chú |

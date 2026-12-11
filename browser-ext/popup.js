@@ -1,10 +1,12 @@
+for (const el of document.querySelectorAll("[data-msg]")) el.textContent = chrome.i18n.getMessage(el.dataset.msg);
+for (const el of document.querySelectorAll("[data-msg-html]")) el.innerHTML = chrome.i18n.getMessage(el.dataset.msgHtml);
 const $ = (s) => document.querySelector(s);
 let tabId = null;
 
 async function render() {
   const s = await chrome.runtime.sendMessage({ type: "status" });
-  $("#status").innerHTML = s.connected ? '<span class="ok">● Đã kết nối với ứng dụng</span>' : '<span class="err">● Chưa kết nối với ứng dụng</span>';
-  $("#error").textContent = s.connected ? "" : s.lastError || "Hãy cài/mở CMBCore Downloader.";
+  $("#status").innerHTML = s.connected ? `<span class="ok">${chrome.i18n.getMessage("connectedApp")}</span>` : `<span class="err">${chrome.i18n.getMessage("notConnectedApp")}</span>`;
+  $("#error").textContent = s.connected ? "" : s.lastError || chrome.i18n.getMessage("installApp");
   $("#enabled").checked = s.localEnabled;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab?.id;
@@ -12,7 +14,7 @@ async function render() {
   const box = $("#media");
   box.innerHTML = "";
   if (!list.length) {
-    box.innerHTML = '<div class="muted">Chưa phát hiện. Hãy phát video vài giây.</div>';
+    box.innerHTML = `<div class="muted">${chrome.i18n.getMessage("notDetected")}</div>`;
     return;
   }
   for (const it of list) {
@@ -23,7 +25,7 @@ async function render() {
     name.textContent = `${it.kind === "hls" ? "HLS" : it.kind === "dash" ? "DASH" : (it.mime || "").split("/")[1] || "file"} · ${n}`;
     name.title = it.url;
     const b = document.createElement("button");
-    b.textContent = "Tải";
+    b.textContent = chrome.i18n.getMessage("dl");
     b.onclick = async () => {
       const r = await chrome.runtime.sendMessage({ type: "downloadMedia", item: it, tabId });
       if (r?.ok) window.close();
@@ -35,7 +37,7 @@ async function render() {
 
 $("#enabled").onchange = (e) => chrome.runtime.sendMessage({ type: "setLocalEnabled", value: e.target.checked });
 $("#reconnect").onclick = async () => {
-  $("#status").textContent = "Đang kết nối...";
+  $("#status").textContent = chrome.i18n.getMessage("connecting");
   await chrome.runtime.sendMessage({ type: "reconnect" });
   render();
 };

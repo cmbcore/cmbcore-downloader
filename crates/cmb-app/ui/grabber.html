@@ -90,7 +90,7 @@
   }
   function counts(pages) {
     const chosen = files.filter((x) => x.visible && x.checked).length;
-    $("#stat").textContent = tr("{0} tập tin tìm thấy, {1} được chọn", files.length, chosen) + (pages ? tr(" — đã quét {0} trang", pages) : "") + (scanning ? tr(" (đang quét...)") : "");
+    $("#stat").textContent = tr("{0} tập tin tìm thấy, {1} được chọn", files.length, chosen) + (pages ? " " + tr("— đã quét {0} trang", pages) : "") + (scanning ? " " + tr("(đang quét...)") : "");
   }
   function log(t) { const l = $("#log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
   $("#rows").onchange = (e) => { if (e.target.dataset.i) { files[+e.target.dataset.i].checked = e.target.checked; counts(); } };

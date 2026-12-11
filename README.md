@@ -9,6 +9,7 @@ Trình quản lý tải xuống mã nguồn mở cho Windows, viết bằng Rust
 - **Hàng đợi & lập lịch**: nhiều hàng đợi, mỗi hàng đợi có lịch riêng (hằng ngày hoặc một lần), số file tải cùng lúc, sắp xếp thứ tự, việc làm khi xong (thoát/ngủ/tắt máy).
 - **Site Grabber**: quét trang theo độ sâu, giới hạn máy chủ/thư mục, lọc kiểu tập tin, chọn rồi tải hoặc đưa vào hàng đợi. Gọi từ menu chuột phải trên trang web.
 - **Tiện ích**: danh mục tự định nghĩa, hỏi khi tải trùng, kiểm tra dung lượng ổ đĩa, mã băm MD5/SHA, âm thanh, thông báo, tiến trình trên taskbar, quét virus sau khi tải, biểu đồ tốc độ, thống kê, nhật ký, sao lưu/khôi phục.
+- **Đa ngôn ngữ**: 13 ngôn ngữ (Việt, Anh, Trung giản thể/phồn thể, Nhật, Hàn, Tây Ban Nha, Pháp, Đức, Nga, Bồ Đào Nha (Brazil), Thái, Indonesia). Chọn trong Tùy chọn → Giao diện, đổi ngay cho mọi cửa sổ, menu và khay hệ thống. Extension dùng ngôn ngữ của trình duyệt.
 - **Dòng lệnh**: `cmb-app.exe /d URL [/p thư_mục] [/f tên] [/n] [/q] [/a] [/s]`.
 - **Tích hợp trình duyệt**: extension MV3 riêng, native messaging host `com.cmbcore.downloader`.
 
@@ -50,4 +51,5 @@ Giữ **Alt** khi bấm liên kết để trình duyệt tự tải. Tải video
 ## Ghi chú
 - Video có DRM (Widevine/PlayReady, SAMPLE-AES) không tải được (cố ý). Luồng trực tiếp (live) chưa hỗ trợ.
 - Để có file MP4 từ HLS (và bắt buộc với DASH), đặt `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn. Nếu không có ffmpeg, video được lưu dạng `.ts`.
+- Thêm/sửa bản dịch: khóa là chuỗi tiếng Việt gốc, bản dịch nằm ở `crates/cmb-app/ui/locales/<mã>.json` (giữ nguyên `{0}`, `{1}` và thẻ HTML; test `every_locale_parses_and_keeps_placeholders` kiểm tra). Chuỗi của extension ở `browser-ext/_locales/<mã>/messages.json`.
 - Sau khi cập nhật code extension, bấm **Reload** extension trong `chrome://extensions`.

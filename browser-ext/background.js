@@ -40,7 +40,7 @@ function connect() {
   }
   port.onMessage.addListener(onNativeMessage);
   port.onDisconnect.addListener(() => {
-    lastError = chrome.runtime.lastError?.message || "Mất kết nối với CMBCore Downloader";
+    lastError = chrome.runtime.lastError?.message || chrome.i18n.getMessage("lostConn");
     port = null;
     connected = false;
     updateBadge();
@@ -84,7 +84,7 @@ function updateBadge() {
   const off = !connected || !localEnabled || !config.enabled;
   chrome.action.setBadgeText({ text: !connected ? "!" : off ? "off" : "" });
   chrome.action.setBadgeBackgroundColor({ color: !connected ? "#c62828" : "#757575" });
-  chrome.action.setTitle({ title: connected ? "CMBCore Downloader: đã kết nối" : `CMBCore Downloader: chưa kết nối${lastError ? " – " + lastError : ""}` });
+  chrome.action.setTitle({ title: connected ? chrome.i18n.getMessage("connected") : `${chrome.i18n.getMessage("notConnected")}${lastError ? " – " + lastError : ""}` });
 }
 
 // ------------------------------------------------------------------ helpers
@@ -192,11 +192,11 @@ if (chrome.downloads.onDeterminingFilename) {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: "cmb-link", title: "Tải bằng CMBCore Downloader", contexts: ["link"] });
-    chrome.contextMenus.create({ id: "cmb-media", title: "Tải video/âm thanh này bằng CMBCore", contexts: ["video", "audio"] });
-    chrome.contextMenus.create({ id: "cmb-selected", title: "Tải các liên kết đã chọn bằng CMBCore", contexts: ["selection"] });
-    chrome.contextMenus.create({ id: "cmb-all", title: "Tải tất cả liên kết bằng CMBCore", contexts: ["page"] });
-    chrome.contextMenus.create({ id: "cmb-grab", title: "Quét trang này bằng CMBCore Site Grabber", contexts: ["page"] });
+    chrome.contextMenus.create({ id: "cmb-link", title: chrome.i18n.getMessage("menuLink"), contexts: ["link"] });
+    chrome.contextMenus.create({ id: "cmb-media", title: chrome.i18n.getMessage("menuMedia"), contexts: ["video", "audio"] });
+    chrome.contextMenus.create({ id: "cmb-selected", title: chrome.i18n.getMessage("menuSelected"), contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "cmb-all", title: chrome.i18n.getMessage("menuAll"), contexts: ["page"] });
+    chrome.contextMenus.create({ id: "cmb-grab", title: chrome.i18n.getMessage("menuGrab"), contexts: ["page"] });
   });
 });
 

@@ -63,7 +63,13 @@ fn forward_events(app: AppHandle) {
                 }
                 Event::LinkExpired { id, .. } => windows::open_refresh(&app, id),
                 Event::LinkRefreshed { .. } => push_config(&app),
-                Event::Settings { .. } => push_config(&app),
+                Event::Settings { ref settings } => {
+                    push_config(&app);
+                    if settings.language != crate::i18n::lang() {
+                        crate::i18n::set_lang(&settings.language);
+                        crate::menu::relabel(&app);
+                    }
+                }
                 Event::QueueDone { id } => on_queue_done(&app, &id),
                 _ => {}
             }
@@ -125,12 +131,12 @@ fn on_queue_done(app: &AppHandle, id: &str) {
         crate::notify::sound(crate::notify::Sound::QueueDone);
     }
     if s.notify_enabled {
-        crate::notify::toast(app, "Hàng đợi đã xong", &format!("{} đã tải xong.", q.name));
+        crate::notify::toast(app, "Hàng đợi đã xong", &crate::i18n::tr(&format!("{} đã tải xong.", crate::i18n::tr(&q.name))));
     }
     let action = q.on_done.clone();
     match action.as_str() {
         "exit" => app.exit(0),
-        "shutdown" => run_hidden("shutdown", &["/s", "/t", "60", "/c", "CMBCore Downloader: hàng đợi đã tải xong. Máy sẽ tắt sau 60 giây (shutdown /a để hủy)."]),
+        "shutdown" => run_hidden("shutdown", &["/s", "/t", "60", "/c", &crate::i18n::tr("CMBCore Downloader: hàng đợi đã tải xong. Máy sẽ tắt sau 60 giây (shutdown /a để hủy).")]),
         "hibernate" => run_hidden("shutdown", &["/h"]),
         "sleep" => run_hidden("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"]),
         _ => {}

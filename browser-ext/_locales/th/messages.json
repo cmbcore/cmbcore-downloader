@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "ส่งการดาวน์โหลดจากเบราว์เซอร์ไปยัง CMBCore Downloader (หลายการเชื่อมต่อ ดาวน์โหลดต่อ จับวิดีโอ)"
+ },
+ "lostConn": {
+  "message": "ขาดการเชื่อมต่อกับ CMBCore Downloader"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: เชื่อมต่อแล้ว"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: ยังไม่เชื่อมต่อ"
+ },
+ "menuLink": {
+  "message": "ดาวน์โหลดด้วย CMBCore Downloader"
+ },
+ "menuMedia": {
+  "message": "ดาวน์โหลดวิดีโอ/เสียงนี้ด้วย CMBCore"
+ },
+ "menuSelected": {
+  "message": "ดาวน์โหลดลิงก์ที่เลือกด้วย CMBCore"
+ },
+ "menuAll": {
+  "message": "ดาวน์โหลดทุกลิงก์ด้วย CMBCore"
+ },
+ "menuGrab": {
+  "message": "สแกนหน้านี้ด้วย CMBCore Site Grabber"
+ },
+ "btnVideo": {
+  "message": "ดาวน์โหลดวิดีโอนี้"
+ },
+ "hide": {
+  "message": "ซ่อน"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: ยังไม่พบสตรีมวิดีโอ โปรดเล่นวิดีโอสักครู่แล้วลองอีกครั้ง\n(วิดีโอที่มี DRM ดาวน์โหลดไม่ได้)"
+ },
+ "pickStream": {
+  "message": "เลือกสตรีมที่จะดาวน์โหลดด้วย CMBCore"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader ยังไม่เชื่อมต่อ โปรดเปิดแอป CMBCore Downloader"
+ },
+ "reconnect": {
+  "message": "เชื่อมต่อใหม่"
+ },
+ "capture": {
+  "message": "ดักจับการดาวน์โหลดจากเบราว์เซอร์"
+ },
+ "altHint": {
+  "message": "กด <b>Alt</b> ค้างไว้ขณะคลิกลิงก์เพื่อให้เบราว์เซอร์ดาวน์โหลดเอง"
+ },
+ "mediaOnPage": {
+  "message": "วิดีโอ/เสียงในหน้านี้"
+ },
+ "connectedApp": {
+  "message": "● เชื่อมต่อกับแอปแล้ว"
+ },
+ "notConnectedApp": {
+  "message": "● ยังไม่เชื่อมต่อกับแอป"
+ },
+ "installApp": {
+  "message": "โปรดติดตั้ง/เปิด CMBCore Downloader"
+ },
+ "notDetected": {
+  "message": "ยังไม่พบ โปรดเล่นวิดีโอสักครู่"
+ },
+ "dl": {
+  "message": "ดาวน์โหลด"
+ },
+ "connecting": {
+  "message": "กำลังเชื่อมต่อ..."
+ }
+}

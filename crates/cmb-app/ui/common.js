@@ -54,13 +54,21 @@ function translateTextNode(n) {
   const out = trAny(core);
   if (out !== core) n.nodeValue = raw.replace(core, out);
 }
+const htmlKey = (el) => el.innerHTML.replace(/\s+/g, " ").trim();
+function translateHtml(el) {
+  const v = I18N[htmlKey(el)];
+  if (v !== undefined) el.innerHTML = v;
+  el.setAttribute("data-i18n-done", "");
+}
 function translateTree(root) {
   if (LANG === "vi" || !root) return;
   if (root.nodeType === 3) return translateTextNode(root);
   if (root.nodeType !== 1) return;
+  if (root.hasAttribute("data-i18n") && !root.hasAttribute("data-i18n-done")) return translateHtml(root);
+  root.querySelectorAll("[data-i18n]:not([data-i18n-done])").forEach(translateHtml);
   if (root.closest && root.closest("[data-no-i18n]")) return;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-    acceptNode: (n) => (n.nodeType === 1 && (n.hasAttribute("data-no-i18n") || n.tagName === "SCRIPT" || n.tagName === "STYLE") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (n.nodeType === 1 && (n.hasAttribute("data-no-i18n") || n.hasAttribute("data-i18n") || n.tagName === "SCRIPT" || n.tagName === "STYLE") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   for (let n = root; n; n = w.nextNode()) {
     if (n.nodeType === 3) translateTextNode(n);
@@ -179,8 +187,12 @@ async function applyTheme(settings) {
   return s;
 }
 
-// Theme follows settings changes in every window.
-listen("dl", (ev) => { if (ev.type === "settings") applyTheme(ev.settings); });
+// Theme and language follow settings changes in every window.
+listen("dl", (ev) => {
+  if (ev.type !== "settings") return;
+  applyTheme(ev.settings);
+  if (ev.settings.language && ev.settings.language !== LANG) switchLanguage(ev.settings.language);
+});
 
 // Dialog windows: Esc closes; no browser context menu outside text fields.
 document.addEventListener("keydown", (e) => {

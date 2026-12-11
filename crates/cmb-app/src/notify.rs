@@ -31,7 +31,7 @@ pub fn sound(kind: Sound) {
 }
 
 pub fn toast(app: &AppHandle, title: &str, body: &str) {
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+    if let Err(e) = app.notification().builder().title(crate::i18n::tr(title)).body(body).show() {
         tracing::warn!("notification: {e}");
     }
 }
@@ -58,7 +58,7 @@ pub fn start_status_ticker(app: AppHandle) {
             let tip = if active.is_empty() {
                 "CMBCore Downloader".to_string()
             } else {
-                format!("CMBCore Downloader\n{} tệp đang tải – {}", active.len(), fmt_speed(speed))
+                format!("CMBCore Downloader\n{}", crate::i18n::tr(&format!("{} tệp đang tải – {}", active.len(), fmt_speed(speed))))
             };
             if tip != last_tip {
                 if let Some(tray) = app.tray_by_id("main") {

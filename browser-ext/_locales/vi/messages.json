@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "Chuyển tải xuống từ trình duyệt sang CMBCore Downloader (đa luồng, tải tiếp, bắt video)."
+ },
+ "lostConn": {
+  "message": "Mất kết nối với CMBCore Downloader"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: đã kết nối"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: chưa kết nối"
+ },
+ "menuLink": {
+  "message": "Tải bằng CMBCore Downloader"
+ },
+ "menuMedia": {
+  "message": "Tải video/âm thanh này bằng CMBCore"
+ },
+ "menuSelected": {
+  "message": "Tải các liên kết đã chọn bằng CMBCore"
+ },
+ "menuAll": {
+  "message": "Tải tất cả liên kết bằng CMBCore"
+ },
+ "menuGrab": {
+  "message": "Quét trang này bằng CMBCore Site Grabber"
+ },
+ "btnVideo": {
+  "message": "Tải video này"
+ },
+ "hide": {
+  "message": "Ẩn"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: chưa phát hiện được luồng video. Hãy phát video vài giây rồi thử lại.\n(Video có DRM không thể tải.)"
+ },
+ "pickStream": {
+  "message": "Chọn luồng để tải bằng CMBCore"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader chưa kết nối. Hãy mở ứng dụng CMBCore Downloader."
+ },
+ "reconnect": {
+  "message": "Kết nối lại"
+ },
+ "capture": {
+  "message": "Bắt tải xuống từ trình duyệt"
+ },
+ "altHint": {
+  "message": "Giữ <b>Alt</b> khi bấm liên kết để trình duyệt tự tải."
+ },
+ "mediaOnPage": {
+  "message": "Video/âm thanh trên trang này"
+ },
+ "connectedApp": {
+  "message": "● Đã kết nối với ứng dụng"
+ },
+ "notConnectedApp": {
+  "message": "● Chưa kết nối với ứng dụng"
+ },
+ "installApp": {
+  "message": "Hãy cài/mở CMBCore Downloader."
+ },
+ "notDetected": {
+  "message": "Chưa phát hiện. Hãy phát video vài giây."
+ },
+ "dl": {
+  "message": "Tải"
+ },
+ "connecting": {
+  "message": "Đang kết nối..."
+ }
+}

@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod commands;
+mod i18n;
 mod menu;
 mod notify;
 mod register;
@@ -52,6 +53,15 @@ fn main() {
         let _guard = rt.enter();
         Manager::new(rt.handle().clone())
     };
+    {
+        // First run: follow the Windows language.
+        let mut s = mgr.settings();
+        if !mgr.data_dir().join("settings.json").exists() {
+            s.language = i18n::system_language();
+            let _ = mgr.set_settings(s.clone());
+        }
+        i18n::set_lang(&s.language);
+    }
     let (push, _) = broadcast::channel(16);
 
     let app = tauri::Builder::default()

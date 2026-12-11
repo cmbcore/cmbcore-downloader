@@ -39,12 +39,12 @@
       <div>Tên host: <code id="hostName"></code> — <span id="hostState"></span></div>
       <div>ID extension: <code id="extId"></code></div>
       <div class="row"><button id="regHost">Đăng ký lại</button><button id="openExt">Mở thư mục extension</button></div>
-      <div class="muted">Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).</div>
+      <div class="muted" data-i18n>Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).</div>
     </div></fieldset>
     <div class="row"><span class="lbl">Không bắt tập tin nhỏ hơn</span><input type="number" data-k="minCaptureKb" min="0" style="width:90px"> KB</div>
     <div>Không bắt tải trên các trang (mỗi dòng một tên miền):</div>
     <textarea data-k="blacklist" spellcheck="false" style="height:60px"></textarea>
-    <div>Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):</div>
+    <div data-i18n>Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):</div>
     <textarea data-k="skipUrls" spellcheck="false" style="height:60px"></textarea>
   </div></div>
 
@@ -111,6 +111,7 @@
   </div></div>
 
   <div class="page" id="look"><div class="col">
+    <div class="row"><span class="lbl">Ngôn ngữ / Language</span><select data-k="language" id="langSel" data-no-i18n></select></div>
     <div>Chọn màu giao diện (thao tác và bố cục giữ nguyên):</div>
     <div class="themes" id="themes"></div>
   </div></div>
@@ -234,6 +235,7 @@
 
   (async () => {
     s = await applyTheme();
+    $("#langSel").innerHTML = (await invoke("languages")).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("");
     fill();
     hostStatus();
     if (ARGS.tab) showTab(ARGS.tab);

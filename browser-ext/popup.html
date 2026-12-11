@@ -16,8 +16,8 @@
 </style></head>
 <body>
 <header><img src="icons/icon32.png" alt=""><b>CMBCore Downloader</b></header>
-<div class="sec"><div id="status"></div><div id="error" class="muted"></div><div style="margin-top:6px"><button id="reconnect">Kết nối lại</button></div></div>
-<div class="sec"><label><input type="checkbox" id="enabled"> Bắt tải xuống từ trình duyệt</label><div class="muted" style="margin-top:4px">Giữ <b>Alt</b> khi bấm liên kết để trình duyệt tự tải.</div></div>
-<div class="sec"><b>Video/âm thanh trên trang này</b><div class="media" id="media"></div></div>
+<div class="sec"><div id="status"></div><div id="error" class="muted"></div><div style="margin-top:6px"><button id="reconnect" data-msg="reconnect"></button></div></div>
+<div class="sec"><label><input type="checkbox" id="enabled"> <span data-msg="capture"></span></label><div class="muted" style="margin-top:4px" data-msg-html="altHint"></div></div>
+<div class="sec"><b data-msg="mediaOnPage"></b><div class="media" id="media"></div></div>
 <script src="popup.js"></script>
 </body></html>

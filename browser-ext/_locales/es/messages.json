@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "Envía las descargas del navegador a CMBCore Downloader (varias conexiones, reanudación, captura de vídeo)."
+ },
+ "lostConn": {
+  "message": "Se perdió la conexión con CMBCore Downloader"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: conectado"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: sin conexión"
+ },
+ "menuLink": {
+  "message": "Descargar con CMBCore Downloader"
+ },
+ "menuMedia": {
+  "message": "Descargar este vídeo/audio con CMBCore"
+ },
+ "menuSelected": {
+  "message": "Descargar los enlaces seleccionados con CMBCore"
+ },
+ "menuAll": {
+  "message": "Descargar todos los enlaces con CMBCore"
+ },
+ "menuGrab": {
+  "message": "Rastrear esta página con CMBCore Site Grabber"
+ },
+ "btnVideo": {
+  "message": "Descargar este vídeo"
+ },
+ "hide": {
+  "message": "Ocultar"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: aún no se detectó ningún flujo de vídeo. Reproduzca el vídeo unos segundos e inténtelo de nuevo.\n(Los vídeos con DRM no se pueden descargar.)"
+ },
+ "pickStream": {
+  "message": "Elija el flujo que desea descargar con CMBCore"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader no está conectado. Abra la aplicación CMBCore Downloader."
+ },
+ "reconnect": {
+  "message": "Reconectar"
+ },
+ "capture": {
+  "message": "Capturar las descargas del navegador"
+ },
+ "altHint": {
+  "message": "Mantenga <b>Alt</b> al hacer clic en un enlace para que lo descargue el navegador."
+ },
+ "mediaOnPage": {
+  "message": "Vídeo/audio de esta página"
+ },
+ "connectedApp": {
+  "message": "● Conectado a la aplicación"
+ },
+ "notConnectedApp": {
+  "message": "● Sin conexión con la aplicación"
+ },
+ "installApp": {
+  "message": "Instale/abra CMBCore Downloader."
+ },
+ "notDetected": {
+  "message": "No se detectó nada. Reproduzca el vídeo unos segundos."
+ },
+ "dl": {
+  "message": "Descargar"
+ },
+ "connecting": {
+  "message": "Conectando..."
+ }
+}

@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "ブラウザーのダウンロードを CMBCore Downloader に渡します（マルチ接続、レジューム、動画取得）。"
+ },
+ "lostConn": {
+  "message": "CMBCore Downloader との接続が切れました"
+ },
+ "connected": {
+  "message": "CMBCore Downloader：接続済み"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader：未接続"
+ },
+ "menuLink": {
+  "message": "CMBCore Downloader でダウンロード"
+ },
+ "menuMedia": {
+  "message": "この動画/音声を CMBCore でダウンロード"
+ },
+ "menuSelected": {
+  "message": "選択したリンクを CMBCore でダウンロード"
+ },
+ "menuAll": {
+  "message": "すべてのリンクを CMBCore でダウンロード"
+ },
+ "menuGrab": {
+  "message": "このページを CMBCore サイト グラバーでスキャン"
+ },
+ "btnVideo": {
+  "message": "この動画をダウンロード"
+ },
+ "hide": {
+  "message": "隠す"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader：動画ストリームがまだ検出されていません。動画を数秒再生してからもう一度お試しください。\n（DRM で保護された動画はダウンロードできません。）"
+ },
+ "pickStream": {
+  "message": "CMBCore でダウンロードするストリームを選択"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader に接続されていません。CMBCore Downloader アプリを起動してください。"
+ },
+ "reconnect": {
+  "message": "再接続"
+ },
+ "capture": {
+  "message": "ブラウザーのダウンロードを取得"
+ },
+ "altHint": {
+  "message": "リンクをクリックするときに <b>Alt</b> を押すとブラウザーでダウンロードします。"
+ },
+ "mediaOnPage": {
+  "message": "このページの動画/音声"
+ },
+ "connectedApp": {
+  "message": "● アプリに接続済み"
+ },
+ "notConnectedApp": {
+  "message": "● アプリに未接続"
+ },
+ "installApp": {
+  "message": "CMBCore Downloader をインストール/起動してください。"
+ },
+ "notDetected": {
+  "message": "まだ検出されていません。動画を数秒再生してください。"
+ },
+ "dl": {
+  "message": "ダウンロード"
+ },
+ "connecting": {
+  "message": "接続中..."
+ }
+}

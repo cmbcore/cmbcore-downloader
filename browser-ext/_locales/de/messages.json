@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "Übergibt Browser-Downloads an CMBCore Downloader (Mehrfachverbindungen, Fortsetzen, Videoerfassung)."
+ },
+ "lostConn": {
+  "message": "Verbindung zu CMBCore Downloader verloren"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: verbunden"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: nicht verbunden"
+ },
+ "menuLink": {
+  "message": "Mit CMBCore Downloader herunterladen"
+ },
+ "menuMedia": {
+  "message": "Dieses Video/Audio mit CMBCore herunterladen"
+ },
+ "menuSelected": {
+  "message": "Ausgewählte Links mit CMBCore herunterladen"
+ },
+ "menuAll": {
+  "message": "Alle Links mit CMBCore herunterladen"
+ },
+ "menuGrab": {
+  "message": "Diese Seite mit CMBCore Site Grabber durchsuchen"
+ },
+ "btnVideo": {
+  "message": "Dieses Video herunterladen"
+ },
+ "hide": {
+  "message": "Ausblenden"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: noch kein Videostream erkannt. Video einige Sekunden abspielen und erneut versuchen.\n(DRM-geschützte Videos können nicht geladen werden.)"
+ },
+ "pickStream": {
+  "message": "Stream zum Herunterladen mit CMBCore wählen"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader ist nicht verbunden. Bitte die App CMBCore Downloader öffnen."
+ },
+ "reconnect": {
+  "message": "Neu verbinden"
+ },
+ "capture": {
+  "message": "Downloads aus dem Browser abfangen"
+ },
+ "altHint": {
+  "message": "<b>Alt</b> beim Klicken auf einen Link gedrückt halten, damit der Browser selbst lädt."
+ },
+ "mediaOnPage": {
+  "message": "Video/Audio auf dieser Seite"
+ },
+ "connectedApp": {
+  "message": "● Mit der App verbunden"
+ },
+ "notConnectedApp": {
+  "message": "● Nicht mit der App verbunden"
+ },
+ "installApp": {
+  "message": "Bitte CMBCore Downloader installieren/öffnen."
+ },
+ "notDetected": {
+  "message": "Nichts erkannt. Video einige Sekunden abspielen."
+ },
+ "dl": {
+  "message": "Laden"
+ },
+ "connecting": {
+  "message": "Verbinde..."
+ }
+}

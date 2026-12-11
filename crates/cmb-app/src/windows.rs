@@ -27,9 +27,9 @@ pub fn open(app: &AppHandle, spec: Spec) -> Option<WebviewWindow> {
         let _ = w.set_focus();
         return Some(w);
     }
-    let init = format!("window.__ARGS__ = {};", spec.args);
+    let init = format!("{}window.__ARGS__ = {};", crate::i18n::init_script(), spec.args);
     let mut b = WebviewWindowBuilder::new(app, &spec.label, WebviewUrl::App(spec.page.into()))
-        .title(&spec.title)
+        .title(crate::i18n::tr(&spec.title))
         .inner_size(spec.size.0, spec.size.1)
         .resizable(spec.resizable)
         .maximizable(spec.resizable)
@@ -62,7 +62,7 @@ pub fn show_main(app: &AppHandle) {
         .min_inner_size(640.0, 360.0)
         .disable_drag_drop_handler()
         .center()
-        .initialization_script("window.__ARGS__ = {};");
+        .initialization_script(format!("{}window.__ARGS__ = {{}};", crate::i18n::init_script()));
     if let Some(m) = menu {
         b = b.menu(m);
     }

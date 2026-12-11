@@ -1,12 +1,13 @@
 //! Native menu bar of the main window and the tray icon menu.
 
+use crate::i18n::tr;
 use crate::{windows, AppState};
 use tauri::menu::{Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
 fn item(app: &AppHandle, id: &str, text: &str, accel: Option<&str>) -> tauri::Result<tauri::menu::MenuItem<Wry>> {
-    let mut b = MenuItemBuilder::with_id(id, text);
+    let mut b = MenuItemBuilder::with_id(id, tr(text));
     if let Some(a) = accel {
         b = b.accelerator(a);
     }
@@ -14,7 +15,7 @@ fn item(app: &AppHandle, id: &str, text: &str, accel: Option<&str>) -> tauri::Re
 }
 
 pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let tasks = SubmenuBuilder::new(app, "&Tác vụ")
+    let tasks = SubmenuBuilder::new(app, tr("&Tác vụ"))
         .item(&item(app, "add_url", "Thêm tải mới...", Some("Ctrl+N"))?)
         .item(&item(app, "batch_add", "Thêm tải hàng loạt...", Some("Ctrl+B"))?)
         .item(&item(app, "batch_clipboard", "Thêm tải hàng loạt từ clipboard", None)?)
@@ -27,7 +28,7 @@ pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&item(app, "exit", "Thoát", None)?)
         .build()?;
-    let file = SubmenuBuilder::new(app, "Tập &tin")
+    let file = SubmenuBuilder::new(app, tr("Tập &tin"))
         .item(&item(app, "resume", "Tải ngay", None)?)
         .item(&item(app, "stop", "Dừng tải", None)?)
         .item(&item(app, "delete", "Xóa", Some("Delete"))?)
@@ -41,13 +42,13 @@ pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&item(app, "properties", "Thuộc tính", None)?)
         .build()?;
-    let speed = SubmenuBuilder::new(app, "Giới hạn tốc độ")
+    let speed = SubmenuBuilder::new(app, tr("Giới hạn tốc độ"))
         .item(&item(app, "speed_on", "Bật", None)?)
         .item(&item(app, "speed_off", "Tắt", None)?)
         .separator()
         .item(&item(app, "speed_settings", "Cài đặt...", None)?)
         .build()?;
-    let downloads = SubmenuBuilder::new(app, "Tải &về")
+    let downloads = SubmenuBuilder::new(app, tr("Tải &về"))
         .item(&item(app, "stop_all", "Dừng tất cả", None)?)
         .item(&item(app, "delete_completed", "Xóa tất cả đã hoàn tất", None)?)
         .item(&item(app, "find", "Tìm kiếm...", Some("Ctrl+F"))?)
@@ -60,21 +61,21 @@ pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&item(app, "options", "Tùy chọn...", None)?)
         .build()?;
-    let theme = SubmenuBuilder::new(app, "Giao diện màu")
+    let theme = SubmenuBuilder::new(app, tr("Giao diện màu"))
         .item(&item(app, "theme_classic", "Cổ điển", None)?)
         .item(&item(app, "theme_light", "Sáng", None)?)
         .item(&item(app, "theme_dark", "Tối", None)?)
         .item(&item(app, "theme_ocean", "Xanh biển", None)?)
         .item(&item(app, "theme_green", "Xanh lá", None)?)
         .build()?;
-    let view = SubmenuBuilder::new(app, "&Hiển thị")
+    let view = SubmenuBuilder::new(app, tr("&Hiển thị"))
         .item(&item(app, "toggle_categories", "Ẩn/Hiện danh mục", None)?)
         .item(&theme)
         .item(&item(app, "reset_columns", "Đặt lại cột", None)?)
         .separator()
         .item(&item(app, "stats", "Thống kê tải về...", None)?)
         .build()?;
-    let help = SubmenuBuilder::new(app, "Trợ &giúp")
+    let help = SubmenuBuilder::new(app, tr("Trợ &giúp"))
         .item(&item(app, "browser_integration", "Tích hợp trình duyệt...", None)?)
         .item(&item(app, "open_ext_dir", "Mở thư mục extension", None)?)
         .item(&item(app, "open_log", "Xem nhật ký...", None)?)
@@ -84,8 +85,8 @@ pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     MenuBuilder::new(app).items(&[&tasks, &file, &downloads, &view, &help]).build()
 }
 
-pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let menu = MenuBuilder::new(app)
+pub fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    MenuBuilder::new(app)
         .item(&item(app, "tray_show", "Mở CMBCore Downloader", None)?)
         .item(&item(app, "tray_add", "Thêm tải mới...", None)?)
         .separator()
@@ -94,7 +95,21 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .item(&item(app, "tray_speed", "Bật/Tắt giới hạn tốc độ", None)?)
         .separator()
         .item(&item(app, "tray_exit", "Thoát", None)?)
-        .build()?;
+        .build()
+}
+
+/// Rebuild native menus after the UI language changed.
+pub fn relabel(app: &AppHandle) {
+    if let (Some(w), Ok(m)) = (app.get_webview_window("main"), main_menu(app)) {
+        let _ = w.set_menu(m);
+    }
+    if let (Some(t), Ok(m)) = (app.tray_by_id("main"), tray_menu(app)) {
+        let _ = t.set_menu(Some(m));
+    }
+}
+
+pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
     let mut b = TrayIconBuilder::with_id("main").tooltip("CMBCore Downloader").menu(&menu);
     if let Some(icon) = app.default_window_icon() {
         b = b.icon(icon.clone());

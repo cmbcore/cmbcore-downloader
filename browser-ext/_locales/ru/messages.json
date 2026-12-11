@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "Передаёт загрузки браузера в CMBCore Downloader (многопоточность, докачка, захват видео)."
+ },
+ "lostConn": {
+  "message": "Потеряно соединение с CMBCore Downloader"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: подключено"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: не подключено"
+ },
+ "menuLink": {
+  "message": "Скачать с помощью CMBCore Downloader"
+ },
+ "menuMedia": {
+  "message": "Скачать это видео/аудио с помощью CMBCore"
+ },
+ "menuSelected": {
+  "message": "Скачать выбранные ссылки с помощью CMBCore"
+ },
+ "menuAll": {
+  "message": "Скачать все ссылки с помощью CMBCore"
+ },
+ "menuGrab": {
+  "message": "Просканировать страницу граббером CMBCore"
+ },
+ "btnVideo": {
+  "message": "Скачать это видео"
+ },
+ "hide": {
+  "message": "Скрыть"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: видеопоток пока не обнаружен. Воспроизведите видео несколько секунд и повторите попытку.\n(Видео с DRM скачать нельзя.)"
+ },
+ "pickStream": {
+  "message": "Выберите поток для загрузки через CMBCore"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader не подключён. Откройте приложение CMBCore Downloader."
+ },
+ "reconnect": {
+  "message": "Переподключить"
+ },
+ "capture": {
+  "message": "Перехватывать загрузки браузера"
+ },
+ "altHint": {
+  "message": "Удерживайте <b>Alt</b> при щелчке по ссылке, чтобы браузер скачал её сам."
+ },
+ "mediaOnPage": {
+  "message": "Видео/аудио на этой странице"
+ },
+ "connectedApp": {
+  "message": "● Подключено к приложению"
+ },
+ "notConnectedApp": {
+  "message": "● Нет подключения к приложению"
+ },
+ "installApp": {
+  "message": "Установите/откройте CMBCore Downloader."
+ },
+ "notDetected": {
+  "message": "Ничего не найдено. Воспроизведите видео несколько секунд."
+ },
+ "dl": {
+  "message": "Скачать"
+ },
+ "connecting": {
+  "message": "Подключение..."
+ }
+}

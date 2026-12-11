@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "브라우저 다운로드를 CMBCore Downloader로 넘깁니다(다중 연결, 이어받기, 동영상 캡처)."
+ },
+ "lostConn": {
+  "message": "CMBCore Downloader와의 연결이 끊어졌습니다"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: 연결됨"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: 연결 안 됨"
+ },
+ "menuLink": {
+  "message": "CMBCore Downloader로 다운로드"
+ },
+ "menuMedia": {
+  "message": "이 동영상/오디오를 CMBCore로 다운로드"
+ },
+ "menuSelected": {
+  "message": "선택한 링크를 CMBCore로 다운로드"
+ },
+ "menuAll": {
+  "message": "모든 링크를 CMBCore로 다운로드"
+ },
+ "menuGrab": {
+  "message": "CMBCore 사이트 그래버로 이 페이지 검색"
+ },
+ "btnVideo": {
+  "message": "이 동영상 다운로드"
+ },
+ "hide": {
+  "message": "숨기기"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: 아직 동영상 스트림을 찾지 못했습니다. 동영상을 몇 초 재생한 뒤 다시 시도하세요.\n(DRM으로 보호된 동영상은 다운로드할 수 없습니다.)"
+ },
+ "pickStream": {
+  "message": "CMBCore로 다운로드할 스트림 선택"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader가 연결되지 않았습니다. CMBCore Downloader 앱을 여세요."
+ },
+ "reconnect": {
+  "message": "다시 연결"
+ },
+ "capture": {
+  "message": "브라우저의 다운로드 가로채기"
+ },
+ "altHint": {
+  "message": "링크를 클릭할 때 <b>Alt</b> 키를 누르고 있으면 브라우저가 직접 다운로드합니다."
+ },
+ "mediaOnPage": {
+  "message": "이 페이지의 동영상/오디오"
+ },
+ "connectedApp": {
+  "message": "● 앱에 연결됨"
+ },
+ "notConnectedApp": {
+  "message": "● 앱에 연결되지 않음"
+ },
+ "installApp": {
+  "message": "CMBCore Downloader를 설치하거나 여세요."
+ },
+ "notDetected": {
+  "message": "아직 찾지 못했습니다. 동영상을 몇 초 재생하세요."
+ },
+ "dl": {
+  "message": "다운로드"
+ },
+ "connecting": {
+  "message": "연결 중..."
+ }
+}

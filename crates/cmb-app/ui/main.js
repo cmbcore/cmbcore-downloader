@@ -248,7 +248,7 @@ function renderTree() {
   group("finished", "Đã hoàn tất", (t) => t.status === "completed", "#4caf50");
   h += node("queue", "Hàng đợi", count((t) => !!t.queue), 0, folderIcon("#9c6ade"), "▾");
   for (const q of settings.queues || []) {
-    h += node(`queue:${q.id}`, `${trAny(q.name)}${runningQueues.has(q.id) ? tr(" (đang chạy)") : ""}`, count((t) => t.queue === q.id), 1, folderIcon(runningQueues.has(q.id) ? "#43a047" : "#b39ddb"));
+    h += node(`queue:${q.id}`, `${trAny(q.name)}${runningQueues.has(q.id) ? " " + tr("(đang chạy)") : ""}`, count((t) => t.queue === q.id), 1, folderIcon(runningQueues.has(q.id) ? "#43a047" : "#b39ddb"));
   }
   $("#tree").innerHTML = h;
 }

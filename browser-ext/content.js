@@ -13,7 +13,7 @@
     if (btn) return btn;
     btn = document.createElement("div");
     btn.className = "cmbcore-vbtn";
-    btn.innerHTML = `${ICON}<span>Tải video này</span><span class="x" title="Ẩn">✕</span>`;
+    btn.innerHTML = `${ICON}<span>${chrome.i18n.getMessage("btnVideo")}</span><span class="x" title="${chrome.i18n.getMessage("hide")}">✕</span>`;
     btn.addEventListener("mouseenter", () => clearTimeout(hideTimer));
     btn.addEventListener("mouseleave", scheduleHide);
     btn.addEventListener("click", onButtonClick, true);
@@ -55,7 +55,7 @@
     if (src && /^https?:/i.test(src) && !items.some((i) => i.url === src)) items.unshift({ url: src, kind: "file", direct: true });
     const usable = items;
     if (!usable.length) {
-      alert("CMBCore Downloader: chưa phát hiện được luồng video. Hãy phát video vài giây rồi thử lại.\n(Video có DRM không thể tải.)");
+      alert(chrome.i18n.getMessage("noStream"));
       return;
     }
     if (usable.length === 1) return download(usable[0]);
@@ -65,7 +65,7 @@
     const r = btn.getBoundingClientRect();
     menu.style.top = `${window.scrollY + r.bottom + 2}px`;
     menu.style.left = `${Math.max(4, window.scrollX + r.right - 360)}px`;
-    menu.innerHTML = `<div class="hdr">Chọn luồng để tải bằng CMBCore</div>`;
+    menu.innerHTML = `<div class="hdr">${chrome.i18n.getMessage("pickStream")}</div>`;
     for (const it of usable) {
       const d = document.createElement("div");
       const label = it.kind === "hls" ? "HLS (m3u8)" : it.kind === "dash" ? "DASH (mpd)" : (it.mime || "video").toUpperCase();
@@ -85,7 +85,7 @@
     const res = item.direct
       ? await chrome.runtime.sendMessage({ type: "downloadUrl", url: item.url })
       : await chrome.runtime.sendMessage({ type: "downloadMedia", item });
-    if (res && res.ok === false) alert("CMBCore Downloader chưa kết nối. Hãy mở ứng dụng CMBCore Downloader.");
+    if (res && res.ok === false) alert(chrome.i18n.getMessage("appNotConnected"));
   }
 
   document.addEventListener("mouseover", async (e) => {

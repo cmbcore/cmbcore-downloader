@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "将浏览器下载交给 CMBCore Downloader（多线程、断点续传、视频捕获）。"
+ },
+ "lostConn": {
+  "message": "与 CMBCore Downloader 的连接已断开"
+ },
+ "connected": {
+  "message": "CMBCore Downloader：已连接"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader：未连接"
+ },
+ "menuLink": {
+  "message": "使用 CMBCore Downloader 下载"
+ },
+ "menuMedia": {
+  "message": "使用 CMBCore 下载此视频/音频"
+ },
+ "menuSelected": {
+  "message": "使用 CMBCore 下载所选链接"
+ },
+ "menuAll": {
+  "message": "使用 CMBCore 下载全部链接"
+ },
+ "menuGrab": {
+  "message": "使用 CMBCore 站点抓取器扫描此页面"
+ },
+ "btnVideo": {
+  "message": "下载此视频"
+ },
+ "hide": {
+  "message": "隐藏"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader：尚未检测到视频流。请先播放视频几秒钟再试。\n（受 DRM 保护的视频无法下载。）"
+ },
+ "pickStream": {
+  "message": "选择要用 CMBCore 下载的流"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader 未连接。请打开 CMBCore Downloader 应用。"
+ },
+ "reconnect": {
+  "message": "重新连接"
+ },
+ "capture": {
+  "message": "捕获浏览器中的下载"
+ },
+ "altHint": {
+  "message": "点击链接时按住 <b>Alt</b> 键可让浏览器自行下载。"
+ },
+ "mediaOnPage": {
+  "message": "此页面上的视频/音频"
+ },
+ "connectedApp": {
+  "message": "● 已连接到应用"
+ },
+ "notConnectedApp": {
+  "message": "● 未连接到应用"
+ },
+ "installApp": {
+  "message": "请安装/打开 CMBCore Downloader。"
+ },
+ "notDetected": {
+  "message": "尚未检测到。请播放视频几秒钟。"
+ },
+ "dl": {
+  "message": "下载"
+ },
+ "connecting": {
+  "message": "正在连接..."
+ }
+}

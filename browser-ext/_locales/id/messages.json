@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "Meneruskan unduhan peramban ke CMBCore Downloader (multi-koneksi, lanjutkan unduhan, tangkap video)."
+ },
+ "lostConn": {
+  "message": "Koneksi ke CMBCore Downloader terputus"
+ },
+ "connected": {
+  "message": "CMBCore Downloader: terhubung"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader: tidak terhubung"
+ },
+ "menuLink": {
+  "message": "Unduh dengan CMBCore Downloader"
+ },
+ "menuMedia": {
+  "message": "Unduh video/audio ini dengan CMBCore"
+ },
+ "menuSelected": {
+  "message": "Unduh tautan terpilih dengan CMBCore"
+ },
+ "menuAll": {
+  "message": "Unduh semua tautan dengan CMBCore"
+ },
+ "menuGrab": {
+  "message": "Pindai halaman ini dengan CMBCore Site Grabber"
+ },
+ "btnVideo": {
+  "message": "Unduh video ini"
+ },
+ "hide": {
+  "message": "Sembunyikan"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader: belum ada aliran video yang terdeteksi. Putar video beberapa detik lalu coba lagi.\n(Video ber-DRM tidak dapat diunduh.)"
+ },
+ "pickStream": {
+  "message": "Pilih aliran untuk diunduh dengan CMBCore"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader tidak terhubung. Buka aplikasi CMBCore Downloader."
+ },
+ "reconnect": {
+  "message": "Hubungkan ulang"
+ },
+ "capture": {
+  "message": "Tangkap unduhan dari peramban"
+ },
+ "altHint": {
+  "message": "Tahan <b>Alt</b> saat mengklik tautan agar peramban mengunduhnya sendiri."
+ },
+ "mediaOnPage": {
+  "message": "Video/audio di halaman ini"
+ },
+ "connectedApp": {
+  "message": "● Terhubung ke aplikasi"
+ },
+ "notConnectedApp": {
+  "message": "● Tidak terhubung ke aplikasi"
+ },
+ "installApp": {
+  "message": "Pasang/buka CMBCore Downloader."
+ },
+ "notDetected": {
+  "message": "Belum terdeteksi. Putar video beberapa detik."
+ },
+ "dl": {
+  "message": "Unduh"
+ },
+ "connecting": {
+  "message": "Menghubungkan..."
+ }
+}

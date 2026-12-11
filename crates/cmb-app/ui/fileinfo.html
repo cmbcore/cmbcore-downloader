@@ -17,7 +17,7 @@
       <div class="row"><span class="lbl">URL</span><input id="url" type="text" class="grow" spellcheck="false"></div>
       <div class="row"><span class="lbl">Danh mục</span><select id="cat" class="grow"></select></div>
       <div class="row"><span class="lbl">Lưu thành</span><input id="path" type="text" class="grow" spellcheck="false"><button id="browse" title="Chọn thư mục / tên file">...</button></div>
-      <div class="row"><span class="lbl"></span><label><input type="checkbox" id="remember"> Nhớ đường dẫn này cho danh mục “<span id="catName"></span>”</label></div>
+      <div class="row"><span class="lbl"></span><label><input type="checkbox" id="remember"> <span id="rememberText"></span></label></div>
       <div class="row"><span class="lbl">Mô tả</span><input id="desc" type="text" class="grow"></div>
     </div>
     <div class="side">
@@ -59,7 +59,7 @@
   async function suggest(category) {
     const s = await invoke("suggest_dir", { fileName, category: category || null });
     $("#cat").value = s.category;
-    $("#catName").textContent = CAT_NAMES[s.category] || s.category;
+    $("#rememberText").textContent = tr("Nhớ đường dẫn này cho danh mục “{0}”", trAny(CAT_NAMES[s.category] || s.category));
     setIcon(s.category);
     if (!userEdited) { dir = req.saveDir || s.dir; $("#path").value = joinPath(dir, fileName); }
   }

@@ -1,0 +1,74 @@
+{
+ "extDesc": {
+  "message": "將瀏覽器下載交給 CMBCore Downloader（多執行緒、續傳、影片擷取）。"
+ },
+ "lostConn": {
+  "message": "與 CMBCore Downloader 的連線已中斷"
+ },
+ "connected": {
+  "message": "CMBCore Downloader：已連線"
+ },
+ "notConnected": {
+  "message": "CMBCore Downloader：未連線"
+ },
+ "menuLink": {
+  "message": "使用 CMBCore Downloader 下載"
+ },
+ "menuMedia": {
+  "message": "使用 CMBCore 下載此影片/音訊"
+ },
+ "menuSelected": {
+  "message": "使用 CMBCore 下載所選連結"
+ },
+ "menuAll": {
+  "message": "使用 CMBCore 下載所有連結"
+ },
+ "menuGrab": {
+  "message": "使用 CMBCore 網站抓取器掃描此頁面"
+ },
+ "btnVideo": {
+  "message": "下載此影片"
+ },
+ "hide": {
+  "message": "隱藏"
+ },
+ "noStream": {
+  "message": "CMBCore Downloader：尚未偵測到影片串流。請先播放影片幾秒鐘再試。\n（受 DRM 保護的影片無法下載。）"
+ },
+ "pickStream": {
+  "message": "選擇要用 CMBCore 下載的串流"
+ },
+ "appNotConnected": {
+  "message": "CMBCore Downloader 未連線。請開啟 CMBCore Downloader 應用程式。"
+ },
+ "reconnect": {
+  "message": "重新連線"
+ },
+ "capture": {
+  "message": "擷取瀏覽器中的下載"
+ },
+ "altHint": {
+  "message": "點選連結時按住 <b>Alt</b> 鍵可讓瀏覽器自行下載。"
+ },
+ "mediaOnPage": {
+  "message": "此頁面上的影片/音訊"
+ },
+ "connectedApp": {
+  "message": "● 已連線到應用程式"
+ },
+ "notConnectedApp": {
+  "message": "● 未連線到應用程式"
+ },
+ "installApp": {
+  "message": "請安裝/開啟 CMBCore Downloader。"
+ },
+ "notDetected": {
+  "message": "尚未偵測到。請播放影片幾秒鐘。"
+ },
+ "dl": {
+  "message": "下載"
+ },
+ "connecting": {
+  "message": "正在連線..."
+ }
+}
