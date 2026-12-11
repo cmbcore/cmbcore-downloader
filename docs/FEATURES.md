@@ -1,0 +1,77 @@
+# CMBCore Downloader – Danh sách tính năng
+
+Ký hiệu: ✅ đã xong · 🔨 đang làm · ⬜ chưa làm.
+
+## 1. Engine tải
+| | Tính năng | Ghi chú |
+|---|---|---|
+| ✅ | Đa kết nối + dynamic segmentation | 1–32 kết nối |
+| ✅ | Tạm dừng / tải tiếp, kể cả sau khi khởi động lại | |
+| ✅ | Tự thử lại khi lỗi mạng (backoff) | |
+| ✅ | Giới hạn tốc độ chung + từng file (áp dụng ngay) | |
+| ✅ | Làm mới địa chỉ tải khi link hết hạn | tự phát hiện 401/403/404/410/file đổi |
+| ✅ | Tải video HLS (m3u8, AES-128) | ghép MP4 bằng ffmpeg |
+| ⬜ | Tải video DASH (.mpd) | video + audio, ghép bằng ffmpeg |
+| ⬜ | Giao thức FTP (tải tiếp bằng REST, đa kết nối) | |
+| ⬜ | Proxy: hệ thống / HTTP / SOCKS5, có xác thực | |
+| ⬜ | Đăng nhập theo trang (Site logins: mẫu URL → user/pass) | Basic auth |
+| ⬜ | Xử lý tải trùng: hỏi / đánh số / ghi đè / mở file cũ | |
+| ⬜ | Quét virus sau khi tải (chạy chương trình tùy chọn) | |
+| ⬜ | Kiểm tra dung lượng ổ đĩa trước khi tải | báo lỗi rõ ràng thay vì lỗi ghi |
+| ⬜ | Kiểm tra checksum MD5 / SHA-1 / SHA-256 | trong Thuộc tính |
+| ⬜ | Giới hạn số kết nối tối đa mỗi máy chủ | tránh bị chặn |
+
+## 2. Hàng đợi & lập lịch
+| | Tính năng | Ghi chú |
+|---|---|---|
+| ✅ | Hàng đợi chính, số file tải cùng lúc | |
+| ✅ | Lập lịch bắt đầu / dừng, chọn ngày | |
+| ✅ | Khi xong: thoát / ngủ / ngủ đông / tắt máy | |
+| ⬜ | Nhiều hàng đợi tùy chỉnh (tạo / đổi tên / xóa), mỗi hàng đợi có lịch riêng | |
+| ⬜ | "Tải về sau" → chọn hàng đợi | |
+| ⬜ | Sắp xếp thứ tự file trong hàng đợi (lên/xuống) | |
+| ⬜ | Lập lịch một lần theo ngày cụ thể | |
+
+## 3. Giao diện chính
+| | Tính năng | Ghi chú |
+|---|---|---|
+| ✅ | Thanh công cụ, danh mục, danh sách, menu, menu chuột phải | |
+| ✅ | Sắp xếp, đổi độ rộng cột, tìm kiếm | |
+| ✅ | Khay hệ thống, đóng = thu nhỏ | |
+| ✅ | 5 theme màu | |
+| ⬜ | Ẩn / hiện cột (chuột phải tiêu đề cột) | |
+| ⬜ | Quản lý danh mục: thêm / sửa / xóa, đuôi file + thư mục riêng | |
+| ⬜ | Cây danh mục hiển thị hàng đợi tùy chỉnh | |
+| ⬜ | Âm thanh khi tải xong / lỗi / hàng đợi xong | |
+| ⬜ | Thông báo khay khi tải xong | |
+| ⬜ | Tooltip khay hiện tốc độ, số file đang tải | |
+| ⬜ | Tiến trình trên thanh taskbar Windows | |
+| ⬜ | Biểu đồ tốc độ trong cửa sổ tiến trình | |
+| ⬜ | Thống kê: tổng đã tải hôm nay / tháng | |
+| ⬜ | Giao diện tiếng Anh (chọn trong Tùy chọn) | |
+
+## 4. Thêm tải
+| | Tính năng | Ghi chú |
+|---|---|---|
+| ✅ | Thêm URL, Thông tin tập tin, Tải về sau | |
+| ✅ | Tải hàng loạt theo mẫu `*`, từ clipboard, nhập/xuất danh sách | |
+| ✅ | Theo dõi clipboard, kéo thả liên kết | |
+| ⬜ | Dòng lệnh: `/d URL /p thư_mục /f tên /n /a /s` | |
+| ⬜ | Site Grabber: quét trang theo độ sâu, lọc kiểu file, cùng tên miền | |
+| ⬜ | Nút "Tải xuống" trong hộp thoại thêm: chọn hàng đợi | |
+
+## 5. Tích hợp trình duyệt
+| | Tính năng | Ghi chú |
+|---|---|---|
+| ✅ | Bắt tải xuống theo kiểu file, Alt để bỏ qua, danh sách trang loại trừ | |
+| ✅ | Menu chuột phải: tải link / tải tất cả / tải link đã chọn / tải video | |
+| ✅ | Phát hiện video + nút "Tải video này" | HLS + file trực tiếp |
+| ✅ | Mang theo cookie, referer, user-agent | |
+| ⬜ | Bỏ qua địa chỉ theo mẫu (ví dụ `*.update.microsoft.com/*`) | |
+
+## 6. Phát hành
+| | Tính năng | Ghi chú |
+|---|---|---|
+| ✅ | Script build + cài đặt cho từng người dùng | |
+| ⬜ | Sao lưu / khôi phục danh sách tải + cài đặt (JSON) | |
+| ⬜ | Nhật ký (log) xem được trong app | |

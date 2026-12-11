@@ -24,7 +24,6 @@ async function render() {
     name.title = it.url;
     const b = document.createElement("button");
     b.textContent = "Tải";
-    b.disabled = it.kind === "dash";
     b.onclick = async () => {
       const r = await chrome.runtime.sendMessage({ type: "downloadMedia", item: it, tabId });
       if (r?.ok) window.close();

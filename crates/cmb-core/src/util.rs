@@ -93,6 +93,30 @@ pub fn part_path(final_path: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// Free bytes available to the current user on the volume containing `dir`.
+pub fn free_space(dir: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let mut p = dir.to_path_buf();
+        while !p.exists() {
+            p = p.parent()?.to_path_buf();
+        }
+        let wide: Vec<u16> = p.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let mut free = 0u64;
+        // SAFETY: valid NUL-terminated wide string and out pointer.
+        let ok = unsafe {
+            windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut())
+        };
+        return (ok != 0).then_some(free);
+    }
+    #[allow(unreachable_code)]
+    {
+        let _ = dir;
+        None
+    }
+}
+
 /// Positional write that does not depend on (or race on) the file cursor.
 pub fn write_at(file: &std::fs::File, mut buf: &[u8], mut offset: u64) -> std::io::Result<()> {
     while !buf.is_empty() {

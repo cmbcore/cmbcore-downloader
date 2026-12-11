@@ -94,3 +94,7 @@ table.grid tbody tr:hover:not(.sel) td { background: var(--hover); }
 ::-webkit-scrollbar-track { background: var(--face); }
 ::-webkit-scrollbar-thumb { background: var(--border-soft); border: 3px solid var(--face); border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--border); }
+
+/* Small in-window modal used by dialogs */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal .box { background: var(--face); border: 1px solid var(--border); box-shadow: 0 6px 24px rgba(0,0,0,.3); padding: 12px 14px; gap: 8px; min-width: 380px; max-width: 92%; }

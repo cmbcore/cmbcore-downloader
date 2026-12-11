@@ -27,8 +27,16 @@
     </div>
   </div>
   <div id="msg" class="err ellipsis"></div>
+  <div id="dup" class="modal" hidden><div class="box col">
+    <b>Liên kết này đã có trong danh sách tải</b>
+    <div id="dupInfo" class="muted ellipsis"></div>
+    <label><input type="radio" name="dupA" value="number" checked> Thêm tập tin mới với tên được đánh số</label>
+    <label><input type="radio" name="dupA" value="overwrite"> Tải lại và ghi đè tập tin cũ</label>
+    <label><input type="radio" name="dupA" value="resume"> Hiện tập tin cũ (tải tiếp nếu chưa xong)</label>
+    <div class="buttons"><button id="dupOk" class="default">Đồng ý</button><button id="dupCancel">Hủy</button></div>
+  </div></div>
   <div class="buttons">
-    <button id="later" title="Thêm vào hàng đợi chính, chưa tải ngay">Tải về sau</button>
+    <button id="later" title="Thêm vào hàng đợi, chưa tải ngay">Tải về sau ▾</button>
     <button id="start" class="default">Bắt đầu tải</button>
     <button id="cancel">Hủy</button>
   </div>
@@ -53,22 +61,23 @@
     $("#cat").value = s.category;
     $("#catName").textContent = CAT_NAMES[s.category] || s.category;
     setIcon(s.category);
-    if (!userEdited) { dir = s.dir; $("#path").value = joinPath(dir, fileName); }
+    if (!userEdited) { dir = req.saveDir || s.dir; $("#path").value = joinPath(dir, fileName); }
   }
 
   async function init(a) {
     req = a || {};
+    if (req.saveDir) { userEdited = false; }
     const cats = await invoke("categories");
     $("#cat").innerHTML = cats.map((c) => `<option value="${c}">${esc(CAT_NAMES[c] || c)}</option>`).join("");
     $("#url").value = req.url || "";
     $("#desc").value = req.pageTitle && req.kind === "hls" ? "" : "";
     fileName = req.filename || nameFromUrl(req.url) || "download";
-    if (req.kind === "hls" && !/\.(mp4|ts|mkv)$/i.test(fileName)) fileName = fileName.replace(/\.m3u8?$/i, "") + ".mp4";
+    if ((req.kind === "hls" || req.kind === "dash") && !/\.(mp4|ts|mkv)$/i.test(fileName)) fileName = fileName.replace(/\.(m3u8?|mpd)$/i, "") + ".mp4";
     await suggest();
     if (req.size) $("#size").textContent = fmtSize(req.size);
-    if (req.kind === "hls") {
-      $("#size").textContent = "Video HLS";
-      $("#resumable").textContent = "Luồng video (m3u8)";
+    if (req.kind === "hls" || req.kind === "dash") {
+      $("#size").textContent = req.kind === "hls" ? "Video HLS" : "Video DASH";
+      $("#resumable").textContent = req.kind === "hls" ? "Luồng video (m3u8)" : "Luồng video + âm thanh (mpd)";
       return;
     }
     probe();
@@ -100,28 +109,60 @@
   };
   $("#cancel").onclick = closeSelf;
 
-  async function add(start) {
+  function askDuplicate(dup) {
+    $("#dupInfo").textContent = `${dup.fileName} — ${statusText(dup) || "chưa tải"}`;
+    $("#dup").hidden = false;
+    return new Promise((res) => {
+      $("#dupOk").onclick = () => { $("#dup").hidden = true; res($("[name=dupA]:checked").value); };
+      $("#dupCancel").onclick = () => { $("#dup").hidden = true; res(null); };
+    });
+  }
+
+  async function add(start, queue) {
     const [d, n] = splitPath($("#path").value.trim());
     if (!d || !n) return alert("Đường dẫn lưu không hợp lệ");
     if ($("#remember").checked) {
       const s = await invoke("get_settings");
-      s.categoryDirs = { ...s.categoryDirs, [$("#cat").value]: d };
-      await invoke("save_settings", { settings: s });
+      const c = s.categories.find((x) => x.name === $("#cat").value);
+      if (c) { c.dir = d; await invoke("save_settings", { settings: s }); }
+    }
+    // Same link or same target file already in the list?
+    const dup = await invoke("find_duplicate", { url: $("#url").value.trim(), path: joinPath(d, n) });
+    let overwrite = false;
+    if (dup) {
+      const s = await invoke("get_settings");
+      let action = s.duplicateAction;
+      if (action === "ask") action = await askDuplicate(dup);
+      if (!action) return;
+      if (action === "resume") {
+        if (dup.status === "completed") await invoke("open_window", { kind: "properties", id: dup.id });
+        else await invoke("resume", { ids: [dup.id] });
+        return closeSelf();
+      }
+      overwrite = action === "overwrite";
+      if (overwrite) await invoke("remove", { ids: [dup.id], deleteFiles: dup.status === "completed" });
     }
     try {
       await invoke("add_download", {
         req: {
-          url: $("#url").value.trim(), kind: req.kind === "hls" ? "hls" : "file", fileName: n, saveDir: d,
+          url: $("#url").value.trim(), kind: ["hls", "dash"].includes(req.kind) ? req.kind : "file", fileName: n, saveDir: d,
           description: $("#desc").value, referer: req.referer || null, cookies: req.cookies || null, userAgent: req.userAgent || null,
           headers: Object.entries(req.headers || {}), size: probed?.size ?? req.size ?? null, mime: probed?.mime ?? req.mime ?? null,
-          start, queue: start ? null : "main",
+          start, queue: start ? null : queue || "main",
         },
       });
       closeSelf();
     } catch (e) { $("#msg").textContent = String(e); }
   }
   $("#start").onclick = () => add(true);
-  $("#later").onclick = () => add(false);
+  // "Download later": choose the queue, like the classic dropdown.
+  $("#later").onclick = async () => {
+    const s = await invoke("get_settings");
+    if (s.queues.length < 2) return add(false, "main");
+    const items = await Promise.all(s.queues.map((q) => T.menu.MenuItem.new({ text: q.name, action: () => add(false, q.id) })));
+    const m = await T.menu.Menu.new({ items });
+    m.popup();
+  };
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.target.matches("textarea")) $("#start").click(); });
 
   applyTheme();

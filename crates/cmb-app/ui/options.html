@@ -18,6 +18,8 @@
     <div class="tab" data-page="integration">Tích hợp trình duyệt</div>
     <div class="tab" data-page="filetypes">Kiểu tập tin</div>
     <div class="tab" data-page="connection">Kết nối</div>
+    <div class="tab" data-page="proxy">Proxy</div>
+    <div class="tab" data-page="logins">Đăng nhập trang</div>
     <div class="tab" data-page="saveto">Lưu vào</div>
     <div class="tab" data-page="downloads">Tải về</div>
     <div class="tab" data-page="look">Giao diện</div>
@@ -41,7 +43,9 @@
     </div></fieldset>
     <div class="row"><span class="lbl">Không bắt tập tin nhỏ hơn</span><input type="number" data-k="minCaptureKb" min="0" style="width:90px"> KB</div>
     <div>Không bắt tải trên các trang (mỗi dòng một tên miền):</div>
-    <textarea data-k="blacklist" spellcheck="false"></textarea>
+    <textarea data-k="blacklist" spellcheck="false" style="height:60px"></textarea>
+    <div>Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):</div>
+    <textarea data-k="skipUrls" spellcheck="false" style="height:60px"></textarea>
   </div></div>
 
   <div class="page" id="filetypes"><div class="col">
@@ -53,7 +57,7 @@
   <div class="page" id="connection"><div class="col">
     <div class="row"><span class="lbl">Số kết nối tối đa mỗi tập tin</span><select data-k="connections" data-num>
       <option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>24</option><option>32</option></select></div>
-    <div class="row"><span class="lbl">Số tập tin tải cùng lúc (hàng đợi)</span><input type="number" data-k="maxConcurrent" min="1" max="32" style="width:70px"></div>
+    <div class="row"><span class="lbl">Kết nối tối đa tới một máy chủ</span><input type="number" data-k="maxConnsPerHost" min="0" max="64" style="width:70px"> <span class="muted">0 = không giới hạn</span></div>
     <div class="row"><span class="lbl">Số lần thử lại khi lỗi</span><input type="number" data-k="maxRetries" min="0" max="999" style="width:70px"></div>
     <div class="row"><span class="lbl">Thời gian chờ kết nối (giây)</span><input type="number" data-k="timeoutSecs" min="5" max="600" style="width:70px"></div>
     <fieldset><legend>Giới hạn tốc độ chung</legend><div class="col">
@@ -63,18 +67,47 @@
     <div class="row"><span class="lbl">User-Agent mặc định</span><input type="text" data-k="userAgent" class="grow"></div>
   </div></div>
 
+  <div class="page" id="proxy"><div class="col">
+    <label><input type="radio" name="proxyMode" value="system"> Dùng cài đặt proxy của hệ thống</label>
+    <label><input type="radio" name="proxyMode" value="none"> Không dùng proxy</label>
+    <label><input type="radio" name="proxyMode" value="manual"> Proxy thủ công</label>
+    <fieldset id="proxyBox"><legend>Proxy thủ công</legend><div class="col">
+      <div class="row"><span class="lbl">Địa chỉ</span><input type="text" data-k="proxyUrl" class="grow" placeholder="http://10.0.0.1:3128 hoặc socks5://127.0.0.1:1080"></div>
+      <div class="row"><span class="lbl">Tài khoản</span><input type="text" data-k="proxyUser" style="width:180px"></div>
+      <div class="row"><span class="lbl">Mật khẩu</span><input type="password" data-k="proxyPass" style="width:180px"></div>
+    </div></fieldset>
+  </div></div>
+
+  <div class="page" id="logins"><div class="col">
+    <div>Tự động đăng nhập khi tải từ các địa chỉ khớp mẫu (HTTP Basic, FTP):</div>
+    <div class="list" style="height:170px"><table class="grid"><thead><tr><th>Mẫu địa chỉ</th><th style="width:130px">Tài khoản</th><th style="width:90px">Mật khẩu</th></tr></thead><tbody id="loginRows"></tbody></table></div>
+    <div class="row"><button id="loginAdd">Thêm...</button><button id="loginEdit">Sửa...</button><button id="loginDel">Xóa</button></div>
+    <div class="muted">Ví dụ mẫu: <code>*.example.com/*</code>, <code>files.cty.local/private/*</code></div>
+  </div></div>
+
   <div class="page" id="saveto"><div class="col">
     <div class="row"><span class="lbl">Thư mục tải mặc định</span><input type="text" data-k="downloadDir" class="grow"><button id="browseDir" style="min-width:30px">...</button></div>
-    <label><input type="checkbox" data-k="useCategoryDirs"> Lưu theo thư mục danh mục (Compressed, Documents, Music, Programs, Video)</label>
-    <div class="muted">Đường dẫn đã nhớ cho từng danh mục:</div>
-    <div id="catDirs" class="list" style="height:150px"></div>
-    <div><button id="clearCatDirs">Xóa đường dẫn đã nhớ</button></div>
+    <label><input type="checkbox" data-k="useCategoryDirs"> Lưu theo thư mục danh mục (mặc định: thư mục tải\tên danh mục)</label>
+    <div class="list" style="height:150px"><table class="grid"><thead><tr><th style="width:110px">Danh mục</th><th>Phần mở rộng</th><th style="width:170px">Thư mục</th></tr></thead><tbody id="catRows"></tbody></table></div>
+    <div class="row"><button id="catAdd">Thêm...</button><button id="catEdit">Sửa...</button><button id="catDel">Xóa</button><span class="grow"></span><button id="catReset">Mặc định</button></div>
   </div></div>
 
   <div class="page" id="downloads"><div class="col">
     <label><input type="checkbox" data-k="showStartDialog"> Hiện hộp thoại “Thông tin tập tin” trước khi tải</label>
     <label><input type="checkbox" data-k="showProgressDialog"> Hiện hộp thoại tiến trình khi bắt đầu tải</label>
     <label><input type="checkbox" data-k="showCompleteDialog"> Hiện hộp thoại khi tải xong</label>
+    <div class="row"><span class="lbl">Khi tải lại liên kết đã có</span><select data-k="duplicateAction">
+      <option value="ask">Hỏi tôi</option><option value="number">Thêm số vào tên tập tin mới</option>
+      <option value="overwrite">Ghi đè tập tin cũ</option><option value="resume">Mở tập tin cũ / tiếp tục tải</option></select></div>
+    <label><input type="checkbox" data-k="checkDiskSpace"> Kiểm tra dung lượng ổ đĩa trước khi tải</label>
+    <label><input type="checkbox" data-k="soundEnabled"> Phát âm thanh khi tải xong / lỗi / hàng đợi xong</label>
+    <label><input type="checkbox" data-k="notifyEnabled"> Thông báo Windows khi tải xong (nếu tắt hộp thoại tải xong)</label>
+    <label><input type="checkbox" data-k="taskbarProgress"> Hiện tiến trình trên thanh taskbar</label>
+    <fieldset><legend>Quét virus sau khi tải</legend><div class="col">
+      <label><input type="checkbox" data-k="scanEnabled"> Quét tập tin bằng chương trình diệt virus</label>
+      <div class="row"><span class="lbl">Chương trình</span><input type="text" data-k="scanProgram" class="grow" placeholder="C:\Program Files\Windows Defender\MpCmdRun.exe"><button id="browseScan" style="min-width:30px">...</button></div>
+      <div class="row"><span class="lbl">Tham số (%f = tập tin)</span><input type="text" data-k="scanArgs" class="grow"></div>
+    </div></fieldset>
   </div></div>
 
   <div class="page" id="look"><div class="col">
@@ -100,23 +133,25 @@
     $$("[data-k]").forEach((el) => {
       const v = s[el.dataset.k];
       if (el.type === "checkbox") el.checked = !!v;
-      else if (el.dataset.k === "blacklist") el.value = (v || []).join("\n");
+      else if (el.dataset.k === "blacklist" || el.dataset.k === "skipUrls") el.value = (v || []).join("\n");
       else el.value = v ?? "";
     });
     $("#themes").innerHTML = THEMES.map(([k, n, bg, sel]) => `<div class="theme${s.theme === k ? " sel" : ""}" data-t="${k}"><div class="sw" style="background:${bg}"><div style="height:10px;margin-top:18px;background:${sel}"></div></div>${n}</div>`).join("");
-    const dirs = Object.entries(s.categoryDirs || {});
-    $("#catDirs").innerHTML = dirs.length ? `<table class="grid">${dirs.map(([c, d]) => `<tr><td style="width:110px">${esc(CAT_NAMES[c] || c)}</td><td>${esc(d)}</td></tr>`).join("")}</table>` : `<div class="muted" style="padding:6px">Chưa có.</div>`;
+    $$("[name=proxyMode]").forEach((r) => (r.checked = r.value === (s.proxyMode || "system")));
+    proxyBox();
+    renderCats();
+    renderLogins();
   }
   function collect() {
     $$("[data-k]").forEach((el) => {
       const k = el.dataset.k;
       if (el.type === "checkbox") s[k] = el.checked;
-      else if (k === "blacklist") s[k] = el.value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
+      else if (k === "blacklist" || k === "skipUrls") s[k] = el.value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
       else if (el.type === "number" || el.dataset.num !== undefined) s[k] = Math.max(0, parseInt(el.value, 10) || 0);
       else s[k] = el.value;
     });
     s.connections = Math.min(32, Math.max(1, s.connections));
-    s.maxConcurrent = Math.max(1, s.maxConcurrent);
+    s.proxyMode = ($("[name=proxyMode]:checked") || {}).value || "system";
     s.timeoutSecs = Math.max(5, s.timeoutSecs);
   }
 
@@ -132,7 +167,55 @@
     const d = await invoke("browse_folder", { start: $("[data-k=downloadDir]").value });
     if (d) $("[data-k=downloadDir]").value = d;
   };
-  $("#clearCatDirs").onclick = () => { s.categoryDirs = {}; fill(); };
+  // ----- categories
+  let catSel = -1, loginSel = -1;
+  function renderCats() {
+    $("#catRows").innerHTML = s.categories.map((c, i) => `<tr data-i="${i}" class="${i === catSel ? "sel" : ""}"><td>${esc(CAT_NAMES[c.name] || c.name)}</td><td>${esc(c.exts.join(" "))}</td><td>${esc(c.dir || "(mặc định)")}</td></tr>`).join("");
+  }
+  $("#catRows").onclick = (e) => { const r = e.target.closest("tr"); if (r) { catSel = +r.dataset.i; renderCats(); } };
+  $("#catRows").ondblclick = () => $("#catEdit").onclick();
+  async function editCat(c) {
+    const name = prompt("Tên danh mục:", c.name);
+    if (name == null || !name.trim()) return null;
+    const exts = prompt("Phần mở rộng (cách nhau bằng dấu cách, dùng * như r0*):", c.exts.join(" "));
+    if (exts == null) return null;
+    let dir = c.dir || "";
+    if (confirm("Chọn thư mục riêng cho danh mục này?\n(Hủy = dùng thư mục tải\\tên danh mục)")) {
+      dir = (await invoke("browse_folder", { start: dir || s.downloadDir })) || dir;
+    } else dir = "";
+    return { name: name.trim(), exts: exts.split(/[\s,;]+/).map((x) => x.replace(/^\./, "").toLowerCase()).filter(Boolean), dir: dir || null };
+  }
+  $("#catAdd").onclick = async () => { const c = await editCat({ name: "", exts: [], dir: null }); if (c) { s.categories.push(c); catSel = s.categories.length - 1; renderCats(); } };
+  $("#catEdit").onclick = async () => { if (catSel < 0) return; const c = await editCat(s.categories[catSel]); if (c) { s.categories[catSel] = c; renderCats(); } };
+  $("#catDel").onclick = () => { if (catSel < 0) return; s.categories.splice(catSel, 1); catSel = -1; renderCats(); };
+  $("#catReset").onclick = async () => { if (confirm("Khôi phục danh mục mặc định?")) { s.categories = (await invoke("default_settings")).categories; catSel = -1; renderCats(); } };
+
+  // ----- site logins
+  function renderLogins() {
+    $("#loginRows").innerHTML = (s.siteLogins || []).map((l, i) => `<tr data-i="${i}" class="${i === loginSel ? "sel" : ""}"><td>${esc(l.pattern)}</td><td>${esc(l.user)}</td><td>••••••</td></tr>`).join("")
+      || `<tr><td colspan="3" class="muted">Chưa có.</td></tr>`;
+  }
+  $("#loginRows").onclick = (e) => { const r = e.target.closest("tr[data-i]"); if (r) { loginSel = +r.dataset.i; renderLogins(); } };
+  function editLogin(l) {
+    const pattern = prompt("Mẫu địa chỉ (ví dụ *.example.com/*):", l.pattern);
+    if (!pattern) return null;
+    const user = prompt("Tài khoản:", l.user);
+    if (user == null) return null;
+    const pass = prompt("Mật khẩu:", l.pass);
+    if (pass == null) return null;
+    return { pattern: pattern.trim(), user, pass };
+  }
+  $("#loginAdd").onclick = () => { const l = editLogin({ pattern: "", user: "", pass: "" }); if (l) { s.siteLogins.push(l); renderLogins(); } };
+  $("#loginEdit").onclick = () => { if (loginSel < 0) return; const l = editLogin(s.siteLogins[loginSel]); if (l) { s.siteLogins[loginSel] = l; renderLogins(); } };
+  $("#loginDel").onclick = () => { if (loginSel < 0) return; s.siteLogins.splice(loginSel, 1); loginSel = -1; renderLogins(); };
+
+  // ----- proxy / scan
+  function proxyBox() { $("#proxyBox").disabled = !$("[name=proxyMode][value=manual]").checked; }
+  $$("[name=proxyMode]").forEach((r) => (r.onchange = proxyBox));
+  $("#browseScan").onclick = async () => {
+    const f = await invoke("pick_file", { filters: [["Chương trình", ["exe", "bat", "cmd"]]] });
+    if (f) $("[data-k=scanProgram]").value = f;
+  };
   async function hostStatus() {
     const h = await invoke("host_status");
     $("#hostName").textContent = h.hostName;

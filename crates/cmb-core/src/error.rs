@@ -22,6 +22,10 @@ pub enum Error {
     Playlist(String),
     #[error("Không tìm thấy tác vụ {0}")]
     NotFound(u64),
+    #[error("Không đủ dung lượng ổ đĩa: cần {need} byte, còn trống {free} byte")]
+    DiskFull { need: u64, free: u64 },
+    #[error("FTP: {0}")]
+    Ftp(String),
     #[error("{0}")]
     Other(String),
 }

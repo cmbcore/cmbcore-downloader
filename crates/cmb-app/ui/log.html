@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Nhật ký</title><link rel="stylesheet" href="common.css">
+<style>
+  .dialog { height: 100%; }
+  #log { flex: 1; overflow: auto; margin: 0; padding: 4px 6px; font: 11px Consolas, monospace; background: var(--input); border: 1px solid var(--border); white-space: pre; user-select: text; -webkit-user-select: text; }
+  .e { color: var(--err); } .w { color: var(--warn); }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="row"><span>Lọc:</span><input id="q" style="width:220px"><label><input type="checkbox" id="errOnly"> Chỉ lỗi và cảnh báo</label><span class="grow"></span><button id="reload">Làm mới</button></div>
+  <pre id="log"></pre>
+  <div class="buttons"><button id="close" class="default">Đóng</button></div>
+</div>
+<script src="common.js"></script>
+<script>
+  let text = "";
+  function render() {
+    const q = $("#q").value.trim().toLowerCase(), errOnly = $("#errOnly").checked;
+    const lines = text.split("\n").filter((l) => (!q || l.toLowerCase().includes(q)) && (!errOnly || / (ERROR|WARN) /.test(l)));
+    $("#log").innerHTML = lines.map((l) => (/ ERROR /.test(l) ? `<span class="e">${esc(l)}</span>` : / WARN /.test(l) ? `<span class="w">${esc(l)}</span>` : esc(l))).join("\n");
+    $("#log").scrollTop = $("#log").scrollHeight;
+  }
+  async function load() { text = await invoke("read_log", { lines: 3000 }); render(); }
+  $("#q").oninput = render; $("#errOnly").onchange = render; $("#reload").onclick = load; $("#close").onclick = closeSelf;
+  applyTheme(); load();
+</script>
+</body></html>

@@ -6,18 +6,18 @@ use crate::limiter::Limiter;
 use crate::settings::{data_dir, Settings};
 use crate::store::Store;
 use crate::task::{DownloadKind, Segment, Status, Task};
-use crate::{category, util};
+use crate::util;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use tokio::runtime::Handle;
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
-pub const MAIN_QUEUE: &str = "main";
+pub use crate::settings::MAIN_QUEUE;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -59,8 +59,8 @@ pub enum Event {
     LinkExpired { id: u64, referer: Option<String> },
     /// A fresh address from the browser was attached to a waiting download.
     LinkRefreshed { id: u64 },
-    Queue { running: bool },
-    QueueDone,
+    Queue { id: String, running: bool },
+    QueueDone { id: String },
     Settings { settings: Settings },
 }
 
@@ -84,11 +84,12 @@ pub struct Manager {
     running: Mutex<HashMap<u64, CancellationToken>>,
     settings: RwLock<Settings>,
     store: Store,
-    client: reqwest::Client,
+    client: RwLock<reqwest::Client>,
     limiter: Arc<Limiter>,
     events: broadcast::Sender<Event>,
     next_id: AtomicU64,
-    queue_running: AtomicBool,
+    running_queues: Mutex<HashSet<String>>,
+    host_limits: Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>,
     /// Download waiting for a new address from the browser ("Refresh download address").
     refresh_wait: Mutex<Option<u64>>,
     task_limiters: Mutex<HashMap<u64, Arc<Limiter>>>,
@@ -126,7 +127,7 @@ impl Manager {
         let next = tasks.iter().map(|t| t.id).max().unwrap_or(0) + 1;
         let (events, _) = broadcast::channel(4096);
         Arc::new(Self {
-            client: http::build_client(Duration::from_secs(settings.timeout_secs.max(5))),
+            client: RwLock::new(http::build_client(&settings)),
             limiter: Arc::new(Limiter::new(settings.speed_limit_bps())),
             settings: RwLock::new(settings),
             data_dir: dir,
@@ -135,7 +136,8 @@ impl Manager {
             store,
             events,
             next_id: AtomicU64::new(next),
-            queue_running: AtomicBool::new(false),
+            running_queues: Mutex::new(HashSet::new()),
+            host_limits: Mutex::new(HashMap::new()),
             refresh_wait: Mutex::new(None),
             task_limiters: Mutex::new(HashMap::new()),
             rt,
@@ -160,9 +162,19 @@ impl Manager {
         self.settings.read().unwrap().clone()
     }
 
-    pub fn set_settings(&self, s: Settings) -> Result<()> {
+    pub fn set_settings(&self, mut s: Settings) -> Result<()> {
+        s.normalize();
         s.save(&self.data_dir.join("settings.json"))?;
         self.limiter.set_rate(s.speed_limit_bps());
+        let old = self.settings();
+        if old.proxy_mode != s.proxy_mode || old.proxy_url != s.proxy_url || old.proxy_user != s.proxy_user
+            || old.proxy_pass != s.proxy_pass || old.timeout_secs != s.timeout_secs
+        {
+            *self.client.write().unwrap() = http::build_client(&s);
+        }
+        if old.max_conns_per_host != s.max_conns_per_host {
+            self.host_limits.lock().unwrap().clear();
+        }
         *self.settings.write().unwrap() = s.clone();
         self.emit(Event::Settings { settings: s });
         Ok(())
@@ -180,8 +192,36 @@ impl Manager {
         self.running.lock().unwrap().contains_key(&id)
     }
 
-    pub fn queue_running(&self) -> bool {
-        self.queue_running.load(Ordering::Relaxed)
+    fn client(&self) -> reqwest::Client {
+        self.client.read().unwrap().clone()
+    }
+
+    /// A Site Grabber using the configured proxy / user agent.
+    pub fn grabber(&self, opts: crate::grabber::GrabOptions) -> crate::grabber::Grabber {
+        crate::grabber::Grabber::new(self.client(), opts, &self.settings().user_agent)
+    }
+
+    pub fn queue_running(&self, id: &str) -> bool {
+        self.running_queues.lock().unwrap().contains(id)
+    }
+
+    pub fn running_queues(&self) -> Vec<String> {
+        self.running_queues.lock().unwrap().iter().cloned().collect()
+    }
+
+    /// Semaphore limiting connections to one host (None = unlimited).
+    fn host_limit(&self, url: &str) -> Option<Arc<tokio::sync::Semaphore>> {
+        let max = self.settings().max_conns_per_host;
+        if max == 0 {
+            return None;
+        }
+        let host = url::Url::parse(url).ok()?.host_str()?.to_ascii_lowercase();
+        Some(self.host_limits.lock().unwrap().entry(host).or_insert_with(|| Arc::new(tokio::sync::Semaphore::new(max as usize))).clone())
+    }
+
+    /// An existing download of the same URL or target file.
+    pub fn find_duplicate(&self, url: &str, path: Option<&Path>) -> Option<Task> {
+        self.tasks.lock().unwrap().iter().find(|t| t.url == url || path.is_some_and(|p| t.final_path() == p)).cloned()
     }
 
     fn update(&self, id: u64, f: impl FnOnce(&mut Task)) -> Option<Task> {
@@ -205,15 +245,21 @@ impl Manager {
     // ---------------------------------------------------------------- probing
 
     pub async fn probe(&self, url: &str, referer: Option<String>, cookies: Option<String>, user_agent: Option<String>) -> Result<ProbeInfo> {
-        let ua = user_agent.filter(|s| !s.is_empty()).unwrap_or_else(|| self.settings().user_agent);
-        let params = ReqParams { referer, cookies, user_agent: ua, headers: vec![] };
-        http::probe(&self.client, url, &params).await
+        let s = self.settings();
+        let ua = user_agent.filter(|u| !u.is_empty()).unwrap_or_else(|| s.user_agent.clone());
+        let params = ReqParams { referer, cookies, user_agent: ua, headers: vec![], auth: s.login_for(url) };
+        if url.starts_with("ftp://") {
+            return crate::ftp::probe(url, &params).await;
+        }
+        http::probe(&self.client(), url, &params).await
     }
 
     /// Category and default folder for a file name.
     pub fn suggest_dir(&self, file_name: &str) -> (String, PathBuf) {
-        let cat = category::for_file_name(file_name);
-        (cat.to_string(), self.settings().dir_for_category(cat))
+        let s = self.settings();
+        let cat = s.category_for(file_name);
+        let dir = s.dir_for_category(&cat);
+        (cat, dir)
     }
 
     // ---------------------------------------------------------------- add / remove
@@ -221,7 +267,7 @@ impl Manager {
     pub fn add(self: &Arc<Self>, req: AddRequest) -> Result<Task> {
         let url = req.url.trim().to_string();
         let parsed = url::Url::parse(&url).map_err(|e| Error::BadUrl(e.to_string()))?;
-        if !matches!(parsed.scheme(), "http" | "https") {
+        if !matches!(parsed.scheme(), "http" | "https" | "ftp") {
             return Err(Error::BadUrl(format!("giao thức {} chưa được hỗ trợ", parsed.scheme())));
         }
         let auto_name = req.file_name.as_deref().map_or(true, str::is_empty);
@@ -232,13 +278,13 @@ impl Manager {
             .map(util::sanitize_filename)
             .or_else(|| util::filename_from_url(&url))
             .unwrap_or_else(|| "download".into());
-        if req.kind == DownloadKind::Hls {
+        if req.kind != DownloadKind::File {
             let (stem, ext) = util::split_ext(&name);
             if ext.is_empty() || ext.eq_ignore_ascii_case(".m3u8") || ext.eq_ignore_ascii_case(".m3u") {
                 name = format!("{stem}.mp4");
             }
         }
-        let cat = category::for_file_name(&name).to_string();
+        let cat = self.settings().category_for(&name);
         let dir = req.save_dir.clone().unwrap_or_else(|| self.settings().dir_for_category(&cat));
         let taken: Vec<PathBuf> = self.tasks().iter().filter(|t| t.status != Status::Completed).map(Task::final_path).collect();
         let path = util::unique_path(&dir, &name, |p| taken.iter().any(|t| t == p));
@@ -266,11 +312,13 @@ impl Manager {
             last_try: None,
             completed_at: None,
             queue: req.queue,
+            queue_pos: util::now_ms(),
             error: None,
             connections: 0,
             speed_limit: 0,
             hls_done: 0,
             hls_total: 0,
+            tracks: vec![],
             auto_name,
             link_expired: false,
             speed: 0.0,
@@ -284,6 +332,29 @@ impl Manager {
             self.pump_queue();
         }
         Ok(task)
+    }
+
+    /// Add downloads from a backup (skips URLs already in the list). Returns how many were added.
+    pub fn import_tasks(&self, list: Vec<Task>) -> usize {
+        let mut n = 0;
+        {
+            let mut tasks = self.tasks.lock().unwrap();
+            for mut t in list {
+                if tasks.iter().any(|x| x.url == t.url && x.file_name == t.file_name) {
+                    continue;
+                }
+                t.id = self.next_id.fetch_add(1, Ordering::Relaxed);
+                t.speed = 0.0;
+                if t.status.is_active() {
+                    t.status = Status::Paused;
+                }
+                tasks.push(t.clone());
+                self.emit(Event::Added { task: t });
+                n += 1;
+            }
+        }
+        self.persist();
+        n
     }
 
     pub fn remove(self: &Arc<Self>, ids: &[u64], delete_files: bool) {
@@ -357,8 +428,10 @@ impl Manager {
     }
 
     pub fn stop_all(&self) {
-        self.queue_running.store(false, Ordering::Relaxed);
-        self.emit(Event::Queue { running: false });
+        let queues: Vec<String> = self.running_queues.lock().unwrap().drain().collect();
+        for id in queues {
+            self.emit(Event::Queue { id, running: false });
+        }
         for tok in self.running.lock().unwrap().values() {
             tok.cancel();
         }
@@ -378,6 +451,7 @@ impl Manager {
                 t.segments.clear();
                 t.downloaded = 0;
                 t.hls_done = 0;
+                t.tracks.clear();
                 t.status = Status::Queued;
                 t.completed_at = None;
                 t.error = None;
@@ -502,51 +576,109 @@ impl Manager {
     // ---------------------------------------------------------------- queue
 
     pub fn set_queue(self: &Arc<Self>, ids: &[u64], queue: Option<String>) {
+        let mut next = self.tasks().iter().map(|t| t.queue_pos).max().unwrap_or(0) + 1;
         for &id in ids {
-            self.update_emit(id, |t| t.queue = queue.clone());
+            let pos = next;
+            next += 1;
+            self.update_emit(id, |t| {
+                t.queue = queue.clone();
+                t.queue_pos = pos;
+            });
         }
         self.persist();
         self.pump_queue();
     }
 
-    pub fn start_queue(self: &Arc<Self>) {
-        self.queue_running.store(true, Ordering::Relaxed);
-        self.emit(Event::Queue { running: true });
+    /// Move downloads up (-1) or down (+1) inside their queue.
+    pub fn move_in_queue(&self, ids: &[u64], delta: i32) {
+        {
+            let mut tasks = self.tasks.lock().unwrap();
+            let Some(q) = tasks.iter().find(|t| ids.contains(&t.id)).and_then(|t| t.queue.clone()) else { return };
+            let mut members: Vec<usize> = (0..tasks.len()).filter(|&i| tasks[i].queue.as_deref() == Some(q.as_str())).collect();
+            members.sort_by_key(|&i| tasks[i].queue_pos);
+            let mut order: Vec<u64> = members.iter().map(|&i| tasks[i].id).collect();
+            let idxs: Vec<usize> = (0..order.len()).filter(|&k| ids.contains(&order[k])).collect();
+            if delta < 0 {
+                for k in idxs {
+                    if k > 0 && !ids.contains(&order[k - 1]) {
+                        order.swap(k, k - 1);
+                    }
+                }
+            } else {
+                for k in idxs.into_iter().rev() {
+                    if k + 1 < order.len() && !ids.contains(&order[k + 1]) {
+                        order.swap(k, k + 1);
+                    }
+                }
+            }
+            for (pos, id) in order.iter().enumerate() {
+                if let Some(t) = tasks.iter_mut().find(|t| t.id == *id) {
+                    t.queue_pos = pos as i64;
+                }
+            }
+        }
+        for t in self.tasks().into_iter().filter(|t| t.queue.is_some()) {
+            self.emit(Event::Updated { task: t });
+        }
+        self.persist();
+    }
+
+    pub fn start_queue(self: &Arc<Self>, id: &str) {
+        let s = self.settings();
+        let retry = s.queue(id).map_or(true, |q| q.retry_failed);
+        if retry {
+            let failed: Vec<u64> = self
+                .tasks()
+                .iter()
+                .filter(|t| t.queue.as_deref() == Some(id) && t.status == Status::Error && !t.link_expired)
+                .map(|t| t.id)
+                .collect();
+            for tid in failed {
+                self.update_emit(tid, |t| t.status = Status::Paused);
+            }
+        }
+        self.running_queues.lock().unwrap().insert(id.to_string());
+        self.emit(Event::Queue { id: id.to_string(), running: true });
         self.pump_queue();
     }
 
-    pub fn stop_queue(&self) {
-        self.queue_running.store(false, Ordering::Relaxed);
-        self.emit(Event::Queue { running: false });
-        let in_queue: Vec<u64> = self.tasks().iter().filter(|t| t.queue.is_some()).map(|t| t.id).collect();
-        for id in in_queue {
-            self.stop(id);
+    pub fn stop_queue(&self, id: &str) {
+        self.running_queues.lock().unwrap().remove(id);
+        self.emit(Event::Queue { id: id.to_string(), running: false });
+        let in_queue: Vec<u64> = self.tasks().iter().filter(|t| t.queue.as_deref() == Some(id)).map(|t| t.id).collect();
+        for tid in in_queue {
+            self.stop(tid);
         }
     }
 
     fn pump_queue(self: &Arc<Self>) {
-        if !self.queue_running() {
+        let queues = self.running_queues();
+        if queues.is_empty() {
             return;
         }
-        let max = self.settings().max_concurrent.max(1) as usize;
-        let tasks = self.tasks();
+        let s = self.settings();
+        let mut tasks = self.tasks();
+        tasks.sort_by_key(|t| t.queue_pos);
         let running: Vec<u64> = self.running.lock().unwrap().keys().copied().collect();
-        let in_queue = |t: &&Task| t.queue.as_deref() == Some(MAIN_QUEUE);
-        let active = tasks.iter().filter(in_queue).filter(|t| running.contains(&t.id)).count();
-        let pending: Vec<u64> = tasks
-            .iter()
-            .filter(in_queue)
-            .filter(|t| t.status != Status::Completed && t.status != Status::Error && !running.contains(&t.id))
-            .map(|t| t.id)
-            .collect();
-        if pending.is_empty() && active == 0 {
-            self.queue_running.store(false, Ordering::Relaxed);
-            self.emit(Event::Queue { running: false });
-            self.emit(Event::QueueDone);
-            return;
-        }
-        for id in pending.into_iter().take(max.saturating_sub(active)) {
-            self.start(id);
+        for qid in queues {
+            let max = s.queue(&qid).map_or(4, |q| q.max_concurrent.max(1)) as usize;
+            let in_queue = |t: &&Task| t.queue.as_deref() == Some(qid.as_str());
+            let active = tasks.iter().filter(in_queue).filter(|t| running.contains(&t.id)).count();
+            let pending: Vec<u64> = tasks
+                .iter()
+                .filter(in_queue)
+                .filter(|t| t.status != Status::Completed && t.status != Status::Error && !running.contains(&t.id))
+                .map(|t| t.id)
+                .collect();
+            if pending.is_empty() && active == 0 {
+                self.running_queues.lock().unwrap().remove(&qid);
+                self.emit(Event::Queue { id: qid.clone(), running: false });
+                self.emit(Event::QueueDone { id: qid });
+                continue;
+            }
+            for id in pending.into_iter().take(max.saturating_sub(active)) {
+                self.start(id);
+            }
         }
     }
 
@@ -563,7 +695,7 @@ impl Manager {
         };
         let res = match t.kind {
             DownloadKind::File => self.run_file(id, token).await,
-            DownloadKind::Hls => self.run_hls(id, token).await,
+            DownloadKind::Hls | DownloadKind::Dash => self.run_stream(id, token).await,
         };
         // Persist first, then notify: listeners may rely on the saved state.
         let (task, extra) = match res {
@@ -647,7 +779,7 @@ impl Manager {
                     if !segments.is_empty() {
                         t.segments = segments.clone();
                     }
-                    if t.kind == DownloadKind::Hls {
+                    if t.kind != DownloadKind::File {
                         t.hls_done = hls_done;
                         t.hls_total = hls_total;
                     }
@@ -674,10 +806,12 @@ impl Manager {
     async fn run_file(self: &Arc<Self>, id: u64, token: CancellationToken) -> Result<Outcome> {
         let s = self.settings();
         let t = self.task(id).ok_or(Error::NotFound(id))?;
-        let params = ReqParams::from_task(&t, &s.user_agent);
+        let params = ReqParams::from_task(&t, &s);
         let info = tokio::select! {
             _ = token.cancelled() => return Ok(Outcome::Cancelled),
-            r = http::probe(&self.client, &t.url, &params) => r?,
+            r = async {
+                if t.url.starts_with("ftp://") { crate::ftp::probe(&t.url, &params).await } else { http::probe(&self.client(), &t.url, &params).await }
+            } => r?,
         };
 
         // A partially downloaded file whose link now points to something else: the
@@ -728,7 +862,7 @@ impl Manager {
                 t.status = Status::Downloading;
                 t.auto_name = false;
                 if let Some(n) = new_name.clone() {
-                    t.category = category::for_file_name(&n).to_string();
+                    t.category = s.category_for(&n);
                     t.file_name = n;
                 }
             })
@@ -736,6 +870,14 @@ impl Manager {
 
         std::fs::create_dir_all(&t.save_dir)?;
         let part = t.part_path();
+        if let (true, Some(size)) = (s.check_disk_space, info.size) {
+            let already = if part.exists() { std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0) } else { 0 };
+            if let Some(free) = util::free_space(&t.save_dir) {
+                if size.saturating_sub(already) > free {
+                    return Err(Error::DiskFull { need: size - already, free });
+                }
+            }
+        }
         let file = std::fs::OpenOptions::new().create(true).write(true).truncate(fresh).open(&part)?;
         if let Some(size) = info.size {
             file.set_len(size)?;
@@ -745,7 +887,7 @@ impl Manager {
         let task_limit = Arc::new(Limiter::new(t.speed_limit));
         self.task_limiters.lock().unwrap().insert(id, task_limit.clone());
         let ctx = Arc::new(engine::Ctx {
-            client: self.client.clone(),
+            client: self.client(),
             params,
             url: info.final_url.clone(),
             file: Arc::new(file),
@@ -753,6 +895,7 @@ impl Manager {
             task_limit,
             cancel: token.clone(),
             connections,
+            host_limit: self.host_limit(&info.final_url),
             resumable: info.resumable,
             max_retries: s.max_retries,
             read_timeout: Duration::from_secs(s.timeout_secs.max(5)),
@@ -796,61 +939,96 @@ impl Manager {
         Ok(())
     }
 
-    async fn run_hls(self: &Arc<Self>, id: u64, token: CancellationToken) -> Result<Outcome> {
+    /// HLS and DASH: segment lists downloaded track by track, then muxed with ffmpeg.
+    async fn run_stream(self: &Arc<Self>, id: u64, token: CancellationToken) -> Result<Outcome> {
         let s = self.settings();
         let t = self.task(id).ok_or(Error::NotFound(id))?;
         std::fs::create_dir_all(&t.save_dir)?;
         let part = t.part_path();
-        let (resume_done, resume_bytes) = if part.exists() { (t.hls_done, t.downloaded) } else { (0, 0) };
+        let mut resume = t.tracks.clone();
+        if resume.is_empty() && t.hls_done > 0 {
+            resume = vec![(t.hls_done, t.downloaded)]; // saved by an older version
+        }
         let ctx = Arc::new(hls::HlsCtx {
-            client: self.client.clone(),
-            params: ReqParams::from_task(&t, &s.user_agent),
+            client: self.client(),
+            params: ReqParams::from_task(&t, &s),
             url: t.url.clone(),
-            part_path: part.clone(),
             global_limit: self.limiter.clone(),
             cancel: token.clone(),
             connections: if t.connections > 0 { t.connections } else { s.connections }.clamp(1, 16) as usize,
             max_retries: s.max_retries,
             read_timeout: Duration::from_secs(s.timeout_secs.max(5)),
-            resume_done,
-            resume_bytes,
-        });
-        let shared = Arc::new(HlsShared {
-            done: Default::default(),
-            total: Default::default(),
-            written: AtomicU64::new(resume_bytes),
-            received: Default::default(),
         });
         self.update_emit(id, |t| {
-            t.status = Status::Downloading;
+            t.status = Status::Connecting;
             t.resumable = true;
+        });
+        let tracks = tokio::select! {
+            _ = token.cancelled() => return Ok(Outcome::Cancelled),
+            r = async {
+                if t.kind == DownloadKind::Dash {
+                    let text = hls::fetch_text(&ctx, &t.url).await?;
+                    let base = url::Url::parse(&t.url).map_err(|e| Error::BadUrl(e.to_string()))?;
+                    Ok::<_, Error>(crate::dash::pick_tracks(crate::dash::parse(&text, &base)?, &part))
+                } else {
+                    hls::hls_tracks(&ctx, &part).await
+                }
+            } => r?,
+        };
+        // Resume state is only valid while every track file still exists.
+        if !tracks.iter().all(|tr| tr.path.exists()) || resume.len() != tracks.len() {
+            resume = vec![(0, 0); tracks.len()];
+        }
+        let shared = Arc::new(HlsShared::new(&resume));
+        self.update_emit(id, |t| {
+            t.status = Status::Downloading;
             t.size = None;
         });
         let stop_tick = CancellationToken::new();
         let ticker = self.spawn_ticker(id, Source::Hls(shared.clone()), stop_tick.clone());
-        let out = hls::run(ctx, shared.clone()).await;
+        let out = hls::run_tracks(ctx, tracks.clone(), shared.clone()).await;
         stop_tick.cancel();
         let _ = ticker.await;
         let (done, total, written) =
             (shared.done.load(Ordering::Relaxed), shared.total.load(Ordering::Relaxed), shared.written.load(Ordering::Relaxed));
+        let state = shared.tracks.lock().unwrap().clone();
         self.update(id, |t| {
             t.hls_done = done;
             t.hls_total = total;
             t.downloaded = written;
+            t.tracks = state;
         });
         let out = out?;
         if out == Outcome::Completed {
             self.update_emit(id, |t| t.status = Status::Assembling);
-            match hls::find_ffmpeg(&s.ffmpeg_path) {
-                Some(ff) => self.finish_file(id, &part, Some(ff)).await?,
-                None => {
-                    // No ffmpeg: keep the MPEG-TS stream as is.
-                    self.update(id, |t| {
-                        let (stem, _) = util::split_ext(&t.file_name);
-                        t.file_name = format!("{stem}.ts");
-                    });
-                    self.finish_file(id, &part, None).await?;
+            let ff = hls::find_ffmpeg(&s.ffmpeg_path);
+            if tracks.len() == 1 {
+                match ff {
+                    Some(ff) => self.finish_file(id, &tracks[0].path, Some(ff)).await?,
+                    None => {
+                        // No ffmpeg: keep the stream as is (MPEG-TS for HLS).
+                        let ext = if t.kind == DownloadKind::Dash { "mp4" } else { "ts" };
+                        self.update(id, |t| {
+                            let (stem, _) = util::split_ext(&t.file_name);
+                            t.file_name = format!("{stem}.{ext}");
+                        });
+                        self.finish_file(id, &tracks[0].path, None).await?;
+                    }
                 }
+            } else {
+                let ff = ff.ok_or_else(|| Error::Other("Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)".into()))?;
+                let t = self.task(id).ok_or(Error::NotFound(id))?;
+                let dest = if t.final_path().exists() { util::unique_path(&t.save_dir, &t.file_name, |_| false) } else { t.final_path() };
+                let inputs: Vec<&Path> = tracks.iter().map(|tr| tr.path.as_path()).collect();
+                hls::remux_many(&ff, &inputs, &dest).await?;
+                for tr in &tracks {
+                    let _ = std::fs::remove_file(&tr.path);
+                }
+                let name = dest.file_name().unwrap().to_string_lossy().to_string();
+                self.update(id, |t| {
+                    t.file_name = name;
+                    t.tracks.clear();
+                });
             }
             self.update(id, |t| t.size = Some(written));
         }

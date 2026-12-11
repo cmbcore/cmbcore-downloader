@@ -53,7 +53,7 @@
     const items = [...list];
     const src = current && (current.currentSrc || current.src);
     if (src && /^https?:/i.test(src) && !items.some((i) => i.url === src)) items.unshift({ url: src, kind: "file", direct: true });
-    const usable = items.filter((i) => i.kind !== "dash");
+    const usable = items;
     if (!usable.length) {
       alert("CMBCore Downloader: chưa phát hiện được luồng video. Hãy phát video vài giây rồi thử lại.\n(Video có DRM không thể tải.)");
       return;
@@ -68,7 +68,7 @@
     menu.innerHTML = `<div class="hdr">Chọn luồng để tải bằng CMBCore</div>`;
     for (const it of usable) {
       const d = document.createElement("div");
-      const label = it.kind === "hls" ? "HLS (m3u8)" : (it.mime || "video").toUpperCase();
+      const label = it.kind === "hls" ? "HLS (m3u8)" : it.kind === "dash" ? "DASH (mpd)" : (it.mime || "video").toUpperCase();
       const size = it.size ? ` – ${(it.size / 1048576).toFixed(1)} MB` : "";
       let name = it.url;
       try { name = decodeURIComponent(new URL(it.url).pathname.split("/").pop()) || it.url; } catch {}

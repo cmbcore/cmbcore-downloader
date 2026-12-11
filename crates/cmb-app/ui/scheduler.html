@@ -1,23 +1,54 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><title>Lập lịch</title><link rel="stylesheet" href="common.css">
 <style>
-  .lbl { width: 150px; }
+  .wrap { display: flex; gap: 8px; flex: 1; min-height: 0; }
+  .side { width: 170px; display: flex; flex-direction: column; gap: 6px; }
+  #queues { flex: 1; background: var(--input); border: 1px solid var(--border); overflow: auto; }
+  #queues div { padding: 3px 6px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  #queues div.sel { background: var(--sel); color: var(--sel-text); }
+  #queues .run { color: var(--ok); font-size: 10px; margin-left: auto; }
+  #queues div.sel .run { color: inherit; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .lbl { width: 170px; }
   .days label { margin-right: 8px; }
-  #qlist { height: 150px; }
+  .page { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-top: none; background: var(--face); min-height: 0; }
+  #qlist { flex: 1; min-height: 0; }
+  .qbtns { display: flex; flex-direction: column; gap: 4px; }
+  .dialog { height: 100%; }
 </style></head>
 <body data-dialog>
 <div class="dialog">
-  <fieldset><legend>Hàng đợi chính</legend><div class="col">
-    <label><input type="checkbox" id="enabled"> Bắt đầu tải lúc <input type="time" id="start" style="margin-left:6px"></label>
-    <div class="days" id="days"></div>
-    <label><input type="checkbox" id="stopOn"> Dừng tải lúc <input type="time" id="stop" style="margin-left:6px"></label>
-    <div class="row"><span class="lbl">Số tập tin tải cùng lúc</span><input type="number" id="maxc" min="1" max="32" style="width:70px"></div>
-    <div class="row"><span class="lbl">Khi hàng đợi tải xong</span><select id="done">
-      <option value="none">Không làm gì</option><option value="exit">Thoát CMBCore Downloader</option>
-      <option value="sleep">Chuyển máy sang chế độ ngủ</option><option value="hibernate">Ngủ đông</option><option value="shutdown">Tắt máy</option></select></div>
-  </div></fieldset>
-  <div>Tập tin trong hàng đợi:</div>
-  <div class="list" id="qlist"><table class="grid"><tbody id="qrows"></tbody></table></div>
+  <div class="wrap">
+    <div class="side">
+      <div id="queues"></div>
+      <div class="row"><button id="newQ">Tạo mới</button><button id="delQ">Xóa</button></div>
+    </div>
+    <div class="main">
+      <div class="tabs"><div class="tab active" data-p="sched">Lịch</div><div class="tab" data-p="files">Tập tin trong hàng đợi</div></div>
+      <div class="page" id="p-sched">
+        <div class="row"><span class="lbl">Tên hàng đợi</span><input id="qname" style="flex:1"></div>
+        <label><input type="radio" name="mode" value="manual" id="mManual"> Chỉ bắt đầu khi tôi bấm "Bắt đầu ngay"</label>
+        <label><input type="radio" name="mode" value="sched" id="mSched"> Bắt đầu tải lúc <input type="time" id="start" style="margin-left:6px"></label>
+        <div style="padding-left:22px" class="col">
+          <label><input type="radio" name="when" value="daily" id="wDaily"> Hằng ngày / các ngày:</label>
+          <div class="days" id="days" style="padding-left:22px"></div>
+          <label><input type="radio" name="when" value="once" id="wOnce"> Một lần vào ngày <input type="date" id="once" style="margin-left:6px"></label>
+        </div>
+        <label><input type="checkbox" id="stopOn"> Dừng tải lúc <input type="time" id="stop" style="margin-left:6px"></label>
+        <div class="row"><span class="lbl">Số tập tin tải cùng lúc</span><input type="number" id="maxc" min="1" max="32" style="width:70px"></div>
+        <label><input type="checkbox" id="retry"> Tải lại các tập tin bị lỗi khi hàng đợi bắt đầu</label>
+        <div class="row"><span class="lbl">Khi hàng đợi tải xong</span><select id="done">
+          <option value="none">Không làm gì</option><option value="exit">Thoát CMBCore Downloader</option>
+          <option value="sleep">Chuyển máy sang chế độ ngủ</option><option value="hibernate">Ngủ đông</option><option value="shutdown">Tắt máy</option></select></div>
+      </div>
+      <div class="page" id="p-files" hidden>
+        <div class="row" style="flex:1;min-height:0;align-items:stretch">
+          <div class="list" id="qlist" style="flex:1"><table class="grid"><thead><tr><th>Tên tập tin</th><th style="width:80px">Kích thước</th><th style="width:90px">Trạng thái</th></tr></thead><tbody id="qrows"></tbody></table></div>
+          <div class="qbtns"><button id="up" title="Lên">▲</button><button id="down" title="Xuống">▼</button><button id="rm">Xóa khỏi hàng đợi</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="buttons">
     <button id="startNow">Bắt đầu ngay</button><button id="stopNow">Dừng</button>
     <span class="grow"></span>
@@ -27,37 +58,102 @@
 <script src="common.js"></script>
 <script>
   const DAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-  let s;
-  async function loadQueue() {
-    const list = (await invoke("list_tasks")).filter((t) => t.queue);
-    $("#qrows").innerHTML = list.length ? list.map((t) => `<tr><td>${fileIcon(t.category, t.status)}${esc(t.fileName)}</td><td style="width:90px">${t.size ? fmtSize(t.size) : ""}</td><td style="width:90px">${esc(statusText(t))}</td></tr>`).join("")
-      : `<tr><td class="muted">Hàng đợi trống. Chọn tập tin trong danh sách → chuột phải → Thêm vào hàng đợi.</td></tr>`;
+  let s, cur = ARGS.queue || "main", running = [], selFiles = new Set();
+  const q = () => s.queues.find((x) => x.id === cur) || s.queues[0];
+
+  function renderQueues() {
+    $("#queues").innerHTML = s.queues.map((x) => `<div data-id="${esc(x.id)}" class="${x.id === cur ? "sel" : ""}">${folderIcon("#9c6ade")}${esc(x.name)}${running.includes(x.id) ? '<span class="run">▶ đang chạy</span>' : ""}</div>`).join("");
+    $("#delQ").disabled = cur === "main";
+  }
+  function fillForm() {
+    const x = q();
+    $("#qname").value = x.name;
+    $("#qname").disabled = x.id === "main";
+    (x.scheduleEnabled ? $("#mSched") : $("#mManual")).checked = true;
+    $("#start").value = x.startTime || "02:00";
+    (x.onceDate ? $("#wOnce") : $("#wDaily")).checked = true;
+    $("#once").value = x.onceDate || new Date().toISOString().slice(0, 10);
+    $("#days").innerHTML = DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${x.days.includes(i) ? "checked" : ""}> ${d}</label>`).join("");
+    $("#stopOn").checked = !!x.stopTime;
+    $("#stop").value = x.stopTime || "06:00";
+    $("#maxc").value = x.maxConcurrent;
+    $("#retry").checked = x.retryFailed;
+    $("#done").value = x.onDone || "none";
+  }
+  function readForm() {
+    const x = q();
+    if (x.id !== "main") x.name = $("#qname").value.trim() || x.name;
+    x.scheduleEnabled = $("#mSched").checked;
+    x.startTime = $("#start").value || "02:00";
+    x.onceDate = $("#wOnce").checked ? $("#once").value : "";
+    x.days = $$("#days input:checked").map((i) => +i.value);
+    x.stopTime = $("#stopOn").checked ? $("#stop").value : "";
+    x.maxConcurrent = Math.max(1, +$("#maxc").value || 1);
+    x.retryFailed = $("#retry").checked;
+    x.onDone = $("#done").value;
+  }
+  async function loadFiles() {
+    const list = (await invoke("list_tasks")).filter((t) => t.queue === cur).sort((a, b) => a.queuePos - b.queuePos);
+    $("#qrows").innerHTML = list.length
+      ? list.map((t) => `<tr data-id="${t.id}" class="${selFiles.has(t.id) ? "sel" : ""}"><td>${fileIcon(t.category, t.status)}${esc(t.fileName)}</td><td>${t.size ? fmtSize(t.size) : ""}</td><td>${esc(statusText(t))}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="muted">Hàng đợi trống. Trong danh sách chính: chuột phải → Thêm vào hàng đợi.</td></tr>`;
+  }
+  async function save() {
+    readForm();
+    await invoke("save_settings", { settings: s });
+    s = await invoke("get_settings");
   }
   (async () => {
     s = await applyTheme();
-    $("#enabled").checked = s.schedulerEnabled;
-    $("#start").value = s.schedulerStart || "02:00";
-    $("#stopOn").checked = !!s.schedulerStop;
-    $("#stop").value = s.schedulerStop || "06:00";
-    $("#maxc").value = s.maxConcurrent;
-    $("#done").value = s.onQueueDone || "none";
-    $("#days").innerHTML = DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${s.schedulerDays.includes(i) ? "checked" : ""}> ${d}</label>`).join("");
-    loadQueue();
+    running = await invoke("running_queues");
+    if (!s.queues.some((x) => x.id === cur)) cur = "main";
+    renderQueues(); fillForm(); loadFiles();
   })();
-  listen("dl", (ev) => { if (["added", "removed", "updated"].includes(ev.type)) loadQueue(); });
-  async function apply() {
+
+  $("#queues").onclick = async (e) => {
+    const d = e.target.closest("[data-id]");
+    if (!d || d.dataset.id === cur) return;
+    readForm();
+    cur = d.dataset.id; selFiles.clear();
+    renderQueues(); fillForm(); loadFiles();
+  };
+  $$(".tab").forEach((t) => (t.onclick = () => {
+    $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
+    $("#p-sched").hidden = t.dataset.p !== "sched";
+    $("#p-files").hidden = t.dataset.p !== "files";
+  }));
+  $("#qrows").onclick = (e) => {
+    const r = e.target.closest("tr[data-id]");
+    if (!r) return;
+    const id = +r.dataset.id;
+    if (!e.ctrlKey) selFiles.clear();
+    selFiles.has(id) && e.ctrlKey ? selFiles.delete(id) : selFiles.add(id);
+    loadFiles();
+  };
+  $("#up").onclick = async () => { await invoke("move_in_queue", { ids: [...selFiles], delta: -1 }); loadFiles(); };
+  $("#down").onclick = async () => { await invoke("move_in_queue", { ids: [...selFiles], delta: 1 }); loadFiles(); };
+  $("#rm").onclick = async () => { await invoke("set_queue", { ids: [...selFiles], queue: null }); selFiles.clear(); loadFiles(); };
+  $("#newQ").onclick = async () => {
+    const name = prompt("Tên hàng đợi mới:", `Hàng đợi ${s.queues.length + 1}`);
+    if (!name) return;
+    await save();
+    cur = await invoke("create_queue", { name });
     s = await invoke("get_settings");
-    Object.assign(s, {
-      schedulerEnabled: $("#enabled").checked, schedulerStart: $("#start").value || "02:00",
-      schedulerStop: $("#stopOn").checked ? $("#stop").value : "",
-      schedulerDays: $$("#days input:checked").map((i) => +i.value),
-      maxConcurrent: Math.max(1, +$("#maxc").value || 1), onQueueDone: $("#done").value,
-    });
-    await invoke("save_settings", { settings: s });
-  }
-  $("#apply").onclick = async () => { await apply(); closeSelf(); };
+    renderQueues(); fillForm(); loadFiles();
+  };
+  $("#delQ").onclick = async () => {
+    if (cur === "main" || !confirm(`Xóa hàng đợi "${q().name}"? Các tập tin trong đó vẫn được giữ trong danh sách.`)) return;
+    try { await invoke("delete_queue", { id: cur }); } catch (e) { return showError(e); }
+    s = await invoke("get_settings"); cur = "main";
+    renderQueues(); fillForm(); loadFiles();
+  };
+  listen("dl", (ev) => {
+    if (["added", "removed", "updated"].includes(ev.type)) loadFiles();
+    if (ev.type === "queue") { running = ev.running ? [...new Set([...running, ev.id])] : running.filter((x) => x !== ev.id); renderQueues(); }
+  });
+  $("#apply").onclick = async () => { await save(); closeSelf(); };
   $("#close").onclick = closeSelf;
-  $("#startNow").onclick = async () => { await apply(); invoke("start_queue"); };
-  $("#stopNow").onclick = () => invoke("stop_queue");
+  $("#startNow").onclick = async () => { await save(); invoke("start_queue", { id: cur }); };
+  $("#stopNow").onclick = () => invoke("stop_queue", { id: cur });
 </script>
 </body></html>

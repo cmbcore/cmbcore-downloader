@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Site Grabber</title><link rel="stylesheet" href="common.css">
+<style>
+  .dialog { height: 100%; }
+  .steps { display: flex; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
+  .steps div { padding: 3px 10px; color: var(--muted); }
+  .steps div.on { color: var(--text); font-weight: 600; border-bottom: 2px solid var(--accent); }
+  .page { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .lbl { width: 190px; }
+  .presets label { margin-right: 10px; }
+  #log { height: 64px; overflow: auto; font: 11px Consolas, monospace; background: var(--input); border: 1px solid var(--border); padding: 3px 5px; user-select: text; -webkit-user-select: text; }
+  .list { flex: 1; min-height: 0; }
+  #rows td:first-child, #grid th:first-child { width: 28px; }
+  #grid th:nth-child(3) { width: 60px; } #grid th:nth-child(4) { width: 34%; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="steps"><div data-s="1" class="on">1. Trang bắt đầu</div><div data-s="2">2. Phạm vi quét</div><div data-s="3">3. Kiểu tập tin</div><div data-s="4">4. Kết quả</div></div>
+
+  <div class="page" id="s1">
+    <div class="row"><span class="lbl">Địa chỉ trang bắt đầu</span><input id="url" class="grow" spellcheck="false" placeholder="https://example.com/downloads/"></div>
+    <div class="row"><span class="lbl">Cookie (nếu trang cần đăng nhập)</span><input id="cookies" class="grow" spellcheck="false" placeholder="Tùy chọn: name=value; name2=value2"></div>
+    <div class="muted">Grabber đọc trang bắt đầu, đi theo các liên kết tới độ sâu bạn chọn và liệt kê mọi tập tin phù hợp để bạn chọn tải.<br>
+      Với trang cần đăng nhập bằng tài khoản, khai báo ở Tùy chọn → Đăng nhập trang.</div>
+  </div>
+
+  <div class="page" id="s2" hidden>
+    <div class="row"><span class="lbl">Độ sâu quét</span><select id="depth">
+      <option value="0">0 – chỉ trang bắt đầu</option><option value="1" selected>1 – thêm các trang được liên kết</option>
+      <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+    <label><input type="checkbox" id="sameHost" checked> Chỉ đi theo trang trên cùng máy chủ</label>
+    <label><input type="checkbox" id="stayFolder"> Chỉ đi theo trang trong thư mục của trang bắt đầu</label>
+    <div class="row"><span class="lbl">Số trang tối đa</span><input type="number" id="maxPages" value="300" min="1" max="10000" style="width:90px"></div>
+    <div class="row"><span class="lbl">Bỏ qua địa chỉ khớp mẫu</span><input id="exclude" class="grow" spellcheck="false" placeholder="*logout*  *?sort=*  (cách nhau bằng dấu cách)"></div>
+  </div>
+
+  <div class="page" id="s3" hidden>
+    <div>Chọn nhanh:</div>
+    <div class="presets" id="presets"></div>
+    <div class="row"><span class="lbl">Phần mở rộng cần lấy</span><input id="exts" class="grow" spellcheck="false" placeholder="Để trống: mọi liên kết không phải trang web"></div>
+    <label><input type="checkbox" id="images"> Lấy cả hình ảnh trên trang (&lt;img&gt;)</label>
+    <div class="row"><span class="lbl">Chỉ lấy địa chỉ khớp mẫu</span><input id="include" class="grow" spellcheck="false" placeholder="Tùy chọn, ví dụ *2024*"></div>
+  </div>
+
+  <div class="page" id="s4" hidden>
+    <div class="row"><span id="stat" class="grow"></span><span>Lọc:</span><input id="filter" style="width:150px" placeholder="tên hoặc đuôi"><button id="all">Chọn tất cả</button><button id="none">Bỏ chọn</button></div>
+    <div class="list"><table class="grid" id="grid"><thead><tr><th></th><th>Tên tập tin</th><th>Kiểu</th><th>Trang chứa liên kết</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div id="log"></div>
+  </div>
+
+  <div class="buttons">
+    <span>Hàng đợi:</span><select id="qsel"></select>
+    <span class="grow"></span>
+    <button id="back">&lt; Quay lại</button><button id="next" class="default">Tiếp &gt;</button>
+    <button id="stop" hidden>Dừng quét</button>
+    <button id="addQueue" hidden>Thêm vào hàng đợi</button><button id="startDl" hidden class="default">Tải ngay</button>
+    <button id="close">Đóng</button>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+  const PRESETS = [
+    ["Nén", "zip rar 7z gz tar bz2 xz"], ["Tài liệu", "pdf doc docx xls xlsx ppt pptx txt epub"], ["Nhạc", "mp3 flac wav m4a aac ogg"],
+    ["Video", "mp4 mkv avi mov webm wmv flv"], ["Chương trình", "exe msi apk dmg iso"], ["Hình ảnh", "jpg jpeg png gif webp"],
+  ];
+  let step = 1, files = [], scanning = false;
+  $("#presets").innerHTML = PRESETS.map(([n, e], i) => `<label><input type="checkbox" data-i="${i}"> ${n}</label>`).join("");
+  $("#presets").onchange = () => {
+    const set = new Set();
+    $$("#presets input:checked").forEach((c) => PRESETS[+c.dataset.i][1].split(" ").forEach((e) => set.add(e)));
+    $("#exts").value = [...set].join(" ");
+  };
+  function show(n) {
+    step = n;
+    for (let i = 1; i <= 4; i++) $(`#s${i}`).hidden = i !== n;
+    $$(".steps div").forEach((d) => d.classList.toggle("on", +d.dataset.s === n));
+    $("#back").hidden = n === 1 || n === 4 && scanning;
+    $("#next").hidden = n === 4;
+    $("#next").textContent = n === 3 ? "Bắt đầu quét" : "Tiếp >";
+    $("#stop").hidden = !(n === 4 && scanning);
+    $("#addQueue").hidden = $("#startDl").hidden = n !== 4 || scanning;
+  }
+  const words = (v) => v.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+  function render() {
+    const f = $("#filter").value.trim().toLowerCase();
+    files.forEach((x) => (x.visible = !f || x.name.toLowerCase().includes(f) || x.ext === f));
+    $("#rows").innerHTML = files.map((x, i) => (x.visible ? `<tr><td><input type="checkbox" data-i="${i}" ${x.checked ? "checked" : ""}></td><td title="${esc(x.url)}">${fileIcon("General")}${esc(x.name)}</td><td>${esc(x.ext.toUpperCase())}</td><td title="${esc(x.referer)}">${esc(x.referer)}</td></tr>` : "")).join("");
+    counts();
+  }
+  function counts(pages) {
+    const chosen = files.filter((x) => x.visible && x.checked).length;
+    $("#stat").textContent = `${files.length} tập tin tìm thấy, ${chosen} được chọn${pages ? ` — đã quét ${pages} trang` : ""}${scanning ? " (đang quét...)" : ""}`;
+  }
+  function log(t) { const l = $("#log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
+  $("#rows").onchange = (e) => { if (e.target.dataset.i) { files[+e.target.dataset.i].checked = e.target.checked; counts(); } };
+  $("#filter").oninput = render;
+  $("#all").onclick = () => { files.forEach((x) => x.visible && (x.checked = true)); render(); };
+  $("#none").onclick = () => { files.forEach((x) => (x.checked = false)); render(); };
+
+  let pagesScanned = 0, pending = false;
+  listen("grab", (ev) => {
+    if (ev.type === "page") { pagesScanned = ev.scanned; log(`[${ev.scanned}] ${ev.url}`); counts(pagesScanned); }
+    else if (ev.type === "pageError") log(`  ✘ ${ev.url}: ${ev.error}`);
+    else if (ev.type === "found") {
+      files.push({ ...ev.file, checked: true, visible: true });
+      if (!pending) { pending = true; setTimeout(() => { pending = false; render(); }, 250); }
+    }
+  });
+
+  async function scan() {
+    const url = $("#url").value.trim();
+    files = []; pagesScanned = 0; $("#log").textContent = "";
+    scanning = true; show(4); render();
+    try {
+      const res = await invoke("grab_start", { opts: {
+        startUrl: url, depth: +$("#depth").value, sameHost: $("#sameHost").checked, stayInFolder: $("#stayFolder").checked,
+        maxPages: Math.max(1, +$("#maxPages").value || 300), exclude: words($("#exclude").value),
+        exts: words($("#exts").value.toLowerCase()).map((e) => e.replace(/^\./, "")), includeImages: $("#images").checked,
+        include: words($("#include").value), cookies: $("#cookies").value.trim() || null,
+      } });
+      const known = new Set(files.map((x) => x.url));
+      res.forEach((f) => known.has(f.url) || files.push({ ...f, checked: true, visible: true }));
+      log(`Xong: ${res.length} tập tin.`);
+    } catch (e) { log(`Lỗi: ${e}`); }
+    scanning = false; show(4); render();
+  }
+  $("#next").onclick = () => {
+    if (step === 1) {
+      try { const u = new URL($("#url").value.trim()); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { return alert("Nhập địa chỉ http(s) hợp lệ"); }
+      return show(2);
+    }
+    if (step === 2) return show(3);
+    if (step === 3) return scan();
+  };
+  $("#back").onclick = () => show(step === 4 ? 3 : step - 1);
+  $("#stop").onclick = () => invoke("grab_stop");
+  async function add(start) {
+    const chosen = files.filter((x) => x.visible && x.checked);
+    if (!chosen.length) return alert("Chưa chọn tập tin nào");
+    const cookies = $("#cookies").value.trim() || null;
+    const items = chosen.map((x) => ({ url: x.url, referer: x.referer, cookies }));
+    try { await invoke("add_many", { items, startQueue: start, queue: $("#qsel").value }); closeSelf(); } catch (e) { showError(e); }
+  }
+  $("#addQueue").onclick = () => add(false);
+  $("#startDl").onclick = () => add(true);
+  $("#close").onclick = () => { invoke("grab_stop"); closeSelf(); };
+  listen("args", (a) => {
+    if (!a || scanning) return;
+    if (a.url) $("#url").value = a.url;
+    if (a.cookies) $("#cookies").value = a.cookies;
+    show(1);
+  });
+  (async () => {
+    const s = await applyTheme();
+    $("#qsel").innerHTML = s.queues.map((q) => `<option value="${esc(q.id)}">${esc(q.name)}</option>`).join("");
+    if (ARGS.url) $("#url").value = ARGS.url;
+    if (ARGS.cookies) $("#cookies").value = ARGS.cookies;
+    show(1);
+    $("#url").focus();
+  })();
+</script>
+</body></html>

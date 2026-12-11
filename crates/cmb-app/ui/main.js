@@ -8,7 +8,11 @@ let filter = "all";
 let sort = JSON.parse(localStorage.getItem("sort") || "null") || { key: null, dir: 1 };
 let findText = "";
 let settings = {};
-let queueRunning = false;
+let runningQueues = new Set();
+const queueRunning = () => runningQueues.size > 0;
+const queueName = (id) => (settings.queues || []).find((q) => q.id === id)?.name || "Hàng đợi";
+let hiddenCols = new Set(JSON.parse(localStorage.getItem("hiddenCols") || "[]"));
+const shownCols = () => cols.filter((c) => !hiddenCols.has(c.key));
 let refreshWaiting = null;
 
 // ------------------------------------------------------------------ columns
@@ -38,7 +42,7 @@ const saveCols = () => localStorage.setItem("cols", JSON.stringify(cols.map(({ k
 
 const CELL = {
   name: (t) => `${fileIcon(t.category, t.status)}${esc(t.fileName)}`,
-  q: (t) => (t.queue ? `<span title="Hàng đợi chính">≡</span>` : ""),
+  q: (t) => (t.queue ? `<span title="${esc(queueName(t.queue))}">≡</span>` : ""),
   size: (t) => (t.size ? fmtSize(t.size) : t.kind === "hls" && t.downloaded ? fmtSize(t.downloaded) : ""),
   status: (t) => {
     const s = esc(statusText(t));
@@ -62,19 +66,40 @@ const SORT_VALUE = {
 const NUM_COLS = new Set(["size", "speed"]);
 
 function renderHead() {
-  $("#cols").innerHTML = cols.map((c) => `<col style="width:${c.w}px">`).join("");
-  $("#head").innerHTML = cols
+  $("#cols").innerHTML = shownCols().map((c) => `<col style="width:${c.w}px">`).join("");
+  $("#head").innerHTML = shownCols()
     .map((c) => {
       const arrow = sort.key === c.key ? `<span class="arrow">${sort.dir > 0 ? "▲" : "▼"}</span>` : "";
       return `<th data-key="${c.key}">${esc(c.title)}${arrow}<span class="rz"></span></th>`;
     })
     .join("");
-  const total = cols.reduce((a, c) => a + c.w, 0);
+  const total = shownCols().reduce((a, c) => a + c.w, 0);
   $("#grid").style.width = `${total}px`;
   $("#grid").style.minWidth = "100%";
 }
 
+// Right click on the header: choose visible columns.
+$("#head").addEventListener("contextmenu", async (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const items = await Promise.all(
+    cols.filter((c) => c.key !== "name").map((c) =>
+      T.menu.CheckMenuItem.new({
+        text: c.title, checked: !hiddenCols.has(c.key),
+        action: () => {
+          hiddenCols.has(c.key) ? hiddenCols.delete(c.key) : hiddenCols.add(c.key);
+          localStorage.setItem("hiddenCols", JSON.stringify([...hiddenCols]));
+          renderHead(); renderRows();
+        },
+      })
+    )
+  );
+  const m = await T.menu.Menu.new({ items });
+  m.popup();
+});
+
 $("#head").addEventListener("mousedown", (e) => {
+  if (e.button !== 0) return;
   const th = e.target.closest("th");
   if (!th) return;
   const key = th.dataset.key;
@@ -114,14 +139,16 @@ function inFilter(t) {
     case "all": return catOk;
     case "unfinished": return t.status !== "completed" && catOk;
     case "finished": return t.status === "completed" && catOk;
-    case "queue": return !!t.queue;
+    case "queue": return cat ? t.queue === cat : !!t.queue;
     default: return true;
   }
 }
 
 function visibleIds() {
   let ids = order.filter((id) => tasks.has(id) && inFilter(tasks.get(id)));
-  if (sort.key) {
+  if (filter.startsWith("queue:") && !sort.key) {
+    ids.sort((a, b) => tasks.get(a).queuePos - tasks.get(b).queuePos);
+  } else if (sort.key) {
     const f = SORT_VALUE[sort.key];
     ids.sort((a, b) => {
       const va = f(tasks.get(a)), vb = f(tasks.get(b));
@@ -135,7 +162,7 @@ function visibleIds() {
 
 function rowHtml(t) {
   const sel = selected.has(t.id) ? ' class="sel"' : "";
-  return `<tr data-id="${t.id}"${sel}>${cols.map((c) => `<td class="${c.key}${NUM_COLS.has(c.key) ? " num" : ""}">${CELL[c.key](t)}</td>`).join("")}</tr>`;
+  return `<tr data-id="${t.id}"${sel}>${shownCols().map((c) => `<td class="${c.key}${NUM_COLS.has(c.key) ? " num" : ""}">${CELL[c.key](t)}</td>`).join("")}</tr>`;
 }
 
 function renderRows() {
@@ -152,7 +179,7 @@ function updateRow(id) {
   const t = tasks.get(id);
   const tr = $(`#rows tr[data-id="${id}"]`);
   if (!t || !tr) return;
-  cols.forEach((c, i) => {
+  shownCols().forEach((c, i) => {
     const html = CELL[c.key](t);
     if (tr.children[i] && tr.children[i].innerHTML !== html) tr.children[i].innerHTML = html;
   });
@@ -208,7 +235,7 @@ function openItem(id) {
 function renderTree() {
   const all = [...tasks.values()];
   const count = (f) => all.filter(f).length;
-  const cats = ["Compressed", "Documents", "Music", "Programs", "Video"];
+  const cats = (settings.categories || []).map((c) => c.name);
   const node = (key, label, n, depth, icon, twisty = "") =>
     `<div class="node${filter === key ? " sel" : ""}" data-key="${key}" style="padding-left:${4 + depth * 14}px"><span class="tw">${twisty}</span>${icon}${esc(label)}<span class="cnt">${n ? `(${n})` : ""}</span></div>`;
   let h = "";
@@ -219,7 +246,10 @@ function renderTree() {
   group("all", "Tất cả tải về", () => true, "#e8b33a");
   group("unfinished", "Chưa hoàn tất", (t) => t.status !== "completed", "#5c9bd6");
   group("finished", "Đã hoàn tất", (t) => t.status === "completed", "#4caf50");
-  h += node("queue", `Hàng đợi chính${queueRunning ? " (đang chạy)" : ""}`, count((t) => !!t.queue), 0, folderIcon("#9c6ade"), "");
+  h += node("queue", "Hàng đợi", count((t) => !!t.queue), 0, folderIcon("#9c6ade"), "▾");
+  for (const q of settings.queues || []) {
+    h += node(`queue:${q.id}`, `${q.name}${runningQueues.has(q.id) ? " (đang chạy)" : ""}`, count((t) => t.queue === q.id), 1, folderIcon(runningQueues.has(q.id) ? "#43a047" : "#b39ddb"));
+  }
   $("#tree").innerHTML = h;
 }
 
@@ -293,11 +323,11 @@ function updateToolbar() {
   const state = {
     resume: sel.some((t) => t.status !== "completed" && !isActive(t)),
     stop: sel.some(isActive),
-    stop_all: all.some(isActive) || queueRunning,
+    stop_all: all.some(isActive) || queueRunning(),
     delete: sel.length > 0,
     delete_completed: all.some((t) => t.status === "completed"),
-    start_queue: !queueRunning && all.some((t) => t.queue && t.status !== "completed"),
-    stop_queue: queueRunning,
+    start_queue: (settings.queues || []).some((q) => !runningQueues.has(q.id) && all.some((t) => t.queue === q.id && t.status !== "completed")),
+    stop_queue: queueRunning(),
   };
   $$("#toolbar .tb").forEach((b) => b.classList.toggle("disabled", state[b.dataset.act] === false));
 }
@@ -307,7 +337,7 @@ function updateStatusbar() {
   const active = all.filter(isActive);
   const speed = active.reduce((a, t) => a + (t.speed || 0), 0);
   $("#sbCount").textContent = `${all.length} tập tin, ${active.length} đang tải`;
-  $("#sbQueue").textContent = queueRunning ? "Hàng đợi: đang chạy" : "";
+  $("#sbQueue").textContent = queueRunning() ? `Đang chạy: ${[...runningQueues].map(queueName).join(", ")}` : "";
   $("#sbSpeed").textContent = speed > 0 ? `Tổng tốc độ: ${fmtSpeed(speed)}` : "";
   $("#sbLimit").textContent = settings.speedLimitEnabled ? `Giới hạn tốc độ: ${settings.speedLimitKbps} KB/giây` : "";
 }
@@ -367,10 +397,11 @@ async function doAction(act) {
       case "speed_settings": return invoke("open_window", { kind: "options", args: { tab: "connection" } });
       case "browser_integration": return invoke("open_window", { kind: "options", args: { tab: "integration" } });
       case "scheduler": return invoke("open_window", { kind: "scheduler" });
-      case "start_queue": return invoke("start_queue");
-      case "stop_queue": return invoke("stop_queue");
-      case "grabber":
-        return modal({ title: "Site Grabber", text: "Site Grabber sẽ có trong phiên bản tiếp theo.<br>Hiện tại bạn có thể chuột phải trên trang web → <b>Tải tất cả liên kết bằng CMBCore</b>.", cancelText: "" });
+      case "start_queue": return pickQueue("start", (id) => invoke("start_queue", { id }));
+      case "stop_queue": return pickQueue("stop", (id) => invoke("stop_queue", { id }));
+      case "queue_up": return invoke("move_in_queue", { ids, delta: -1 });
+      case "queue_down": return invoke("move_in_queue", { ids, delta: 1 });
+      case "grabber": return invoke("open_window", { kind: "grabber" });
       case "batch_add": return invoke("open_window", { kind: "batch", args: { mode: "pattern" } });
       case "batch_clipboard": {
         let text = "";
@@ -401,6 +432,7 @@ async function doAction(act) {
       case "refresh_address": if (one) invoke("open_window", { kind: "refresh", args: { id: one.id } }); return;
       case "properties": if (one) invoke("open_window", { kind: "properties", args: { id: one.id } }); return;
       case "add_to_queue": return invoke("set_queue", { ids, queue: "main" });
+      case "checksum": if (one) invoke("open_window", { kind: "properties", args: { id: one.id, tab: "checksum" } }); return;
       case "remove_from_queue": return invoke("set_queue", { ids, queue: null });
       case "speed_on": return setSetting({ speedLimitEnabled: true });
       case "speed_off": return setSetting({ speedLimitEnabled: false });
@@ -412,7 +444,19 @@ async function doAction(act) {
         renderHead();
         return renderRows();
       case "open_ext_dir": return invoke("register_host", { openExtDir: true });
-      case "open_log": return invoke("open_window", { kind: "options", args: { tab: "integration" } });
+      case "open_log": return invoke("open_window", { kind: "log" });
+      case "backup": {
+        const p = await invoke("backup");
+        if (p) modal({ text: `Đã sao lưu vào:<br><b>${esc(p)}</b>`, cancelText: "" });
+        return;
+      }
+      case "restore": {
+        if (!(await modal({ text: "Khôi phục sẽ thay cài đặt hiện tại và thêm các tập tin chưa có vào danh sách. Tiếp tục?" })).ok) return;
+        const n = await invoke("restore");
+        if (n != null) modal({ text: `Đã khôi phục cài đặt và thêm ${n} tập tin vào danh sách.`, cancelText: "" });
+        return;
+      }
+      case "stats": return showStats();
       case "about": return invoke("open_window", { kind: "about" });
       case "select_all": return setSelection(visibleIds());
       default:
@@ -421,6 +465,39 @@ async function doAction(act) {
   } catch (e) {
     showError(e);
   }
+}
+
+function showStats() {
+  const all = [...tasks.values()].filter((t) => t.status === "completed" && t.completedAt);
+  const now = new Date();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekStart = dayStart - ((now.getDay() + 6) % 7) * 86400000;
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const sum = (from) => {
+    const l = all.filter((t) => t.completedAt >= from);
+    return `${l.length} tập tin — ${fmtSize(l.reduce((a, t) => a + (t.size || t.downloaded || 0), 0)) || "0 Byte"}`;
+  };
+  const byCat = {};
+  all.forEach((t) => (byCat[t.category] = (byCat[t.category] || 0) + (t.size || 0)));
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, b]) => `<tr><td>${esc(CAT_NAMES[c] || c)}</td><td style="text-align:right">${fmtSize(b)}</td></tr>`).join("");
+  modal({
+    title: "Thống kê tải về",
+    text: `<table class="grid" style="table-layout:auto"><tr><td>Hôm nay</td><td style="text-align:right">${sum(dayStart)}</td></tr><tr><td>Tuần này</td><td style="text-align:right">${sum(weekStart)}</td></tr>
+      <tr><td>Tháng này</td><td style="text-align:right">${sum(monthStart)}</td></tr><tr><td><b>Tất cả</b></td><td style="text-align:right"><b>${sum(0)}</b></td></tr></table>
+      ${cats ? `<br><div>Theo danh mục:</div><table class="grid" style="table-layout:auto">${cats}</table>` : ""}
+      <div class="muted" style="margin-top:6px">Tính theo các tập tin đã tải xong còn trong danh sách.</div>`,
+    cancelText: "",
+  });
+}
+
+// Start/stop queue from the toolbar: the queue being viewed, the only candidate, or ask.
+async function pickQueue(kind, run) {
+  const qs = (settings.queues || []).filter((q) => (kind === "stop" ? runningQueues.has(q.id) : !runningQueues.has(q.id)));
+  const viewing = filter.startsWith("queue:") ? filter.slice(6) : null;
+  if (viewing && qs.some((q) => q.id === viewing)) return run(viewing);
+  if (qs.length <= 1) return qs.length && run(qs[0].id);
+  const items = await Promise.all(qs.map((q) => T.menu.MenuItem.new({ text: q.name, action: () => run(q.id) })));
+  (await T.menu.Menu.new({ items })).popup();
 }
 
 async function showContextMenu() {
@@ -444,9 +521,15 @@ async function showContextMenu() {
         sep,
         it("delete", "Xóa"),
         sep,
-        it("add_to_queue", "Thêm vào hàng đợi", sel.some((t) => !t.queue && t.status !== "completed")),
+        {
+          text: "Thêm vào hàng đợi",
+          enabled: sel.some((t) => t.status !== "completed"),
+          items: (settings.queues || []).map((q) => ({ id: `q_${q.id}`, text: q.name, action: () => invoke("set_queue", { ids: sel.map((t) => t.id), queue: q.id }) })),
+        },
         it("remove_from_queue", "Xóa khỏi hàng đợi", sel.some((t) => t.queue)),
+        ...(filter.startsWith("queue:") ? [it("queue_up", "Lên trong hàng đợi"), it("queue_down", "Xuống trong hàng đợi")] : []),
         sep,
+        it("checksum", "Kiểm tra mã băm (MD5/SHA)...", !!done),
         it("properties", "Thuộc tính", !!one),
       ]
     : [it("add_url", "Thêm tải mới..."), it("batch_add", "Thêm tải hàng loạt..."), sep, it("select_all", "Chọn tất cả"), it("delete_completed", "Xóa tất cả đã hoàn tất")];
@@ -471,6 +554,8 @@ document.addEventListener("keydown", (e) => {
   else if (e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); doAction("select_all"); }
   else if (e.ctrlKey && e.key.toLowerCase() === "n") { e.preventDefault(); doAction("add_url"); }
   else if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); showFind(); }
+  else if (e.ctrlKey && e.key.toLowerCase() === "g") { e.preventDefault(); doAction("grabber"); }
+  else if (e.ctrlKey && e.key.toLowerCase() === "b") { e.preventDefault(); doAction("batch_add"); }
   else if (e.ctrlKey && e.key.toLowerCase() === "v") {
     invoke("clipboard_url").then((url) => url && invoke("open_window", { kind: "fileinfo", args: { url } }));
   } else if (["ArrowUp", "ArrowDown"].includes(e.key)) {
@@ -549,14 +634,14 @@ listen("dl", (ev) => {
       renderRows();
       break;
     case "queue":
-      queueRunning = ev.running;
+      ev.running ? runningQueues.add(ev.id) : runningQueues.delete(ev.id);
       renderTree();
       updateToolbar();
       updateStatusbar();
       break;
     case "settings":
       settings = ev.settings;
-      updateStatusbar();
+      renderRows();
       break;
   }
 });
@@ -565,7 +650,7 @@ listen("dl", (ev) => {
 
 (async () => {
   settings = await applyTheme();
-  queueRunning = await invoke("queue_running");
+  runningQueues = new Set(await invoke("running_queues"));
   const list = await invoke("list_tasks");
   list.forEach((t) => tasks.set(t.id, t));
   order = list.map((t) => t.id);

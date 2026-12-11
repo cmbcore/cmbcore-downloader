@@ -2,6 +2,7 @@
 
 mod commands;
 mod menu;
+mod notify;
 mod register;
 mod services;
 mod windows;
@@ -62,6 +63,7 @@ fn main() {
             services::handle_cli_urls(app, &argv);
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState { mgr, push })
         .invoke_handler(commands::handler())
         .on_menu_event(menu::on_menu_event)
@@ -75,6 +77,7 @@ fn main() {
                 tracing::warn!("register native host: {e}");
             }
             services::start(&handle);
+            notify::start_status_ticker(handle.clone());
             services::handle_cli_urls(&handle, &std::env::args().collect::<Vec<_>>());
             Ok(())
         })

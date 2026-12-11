@@ -7,6 +7,7 @@ pub enum DownloadKind {
     #[default]
     File,
     Hls,
+    Dash,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +78,9 @@ pub struct Task {
     pub last_try: Option<i64>,
     pub completed_at: Option<i64>,
     pub queue: Option<String>,
+    /// Order inside the queue.
+    #[serde(default)]
+    pub queue_pos: i64,
     pub error: Option<String>,
     /// Max connections for this download (0 = use settings).
     #[serde(default)]
@@ -89,6 +93,9 @@ pub struct Task {
     pub hls_done: usize,
     #[serde(default)]
     pub hls_total: usize,
+    /// HLS/DASH resume state per track: (parts written, bytes written).
+    #[serde(default)]
+    pub tracks: Vec<(usize, u64)>,
     /// File name was guessed from the URL and may be replaced by the server-provided one.
     #[serde(default)]
     pub auto_name: bool,

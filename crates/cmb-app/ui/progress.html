@@ -20,6 +20,7 @@
   <div class="tabs">
     <div class="tab active" data-page="pStatus">Trạng thái tải</div>
     <div class="tab" data-page="pSpeed">Giới hạn tốc độ</div>
+    <div class="tab" data-page="pChart">Biểu đồ tốc độ</div>
     <div class="tab" data-page="pDone">Khi tải xong</div>
   </div>
   <div class="page active" id="pStatus">
@@ -39,6 +40,10 @@
       <div class="row" style="padding-left:22px">Tốc độ tối đa <input type="number" id="limitKb" min="1" value="200" style="width:90px"> KB/giây</div>
       <div class="muted">Áp dụng ngay khi đang tải. Giới hạn chung cho mọi tập tin nằm trong menu Tải về → Giới hạn tốc độ.</div>
     </div>
+  </div>
+  <div class="page" id="pChart">
+    <canvas id="chart" style="width:100%;height:128px;display:block;border:1px solid var(--border);background:var(--seg-bg)"></canvas>
+    <div class="row muted"><span id="chartMax"></span><span class="grow"></span><span id="chartAvg"></span></div>
   </div>
   <div class="page" id="pDone">
     <div class="col">
@@ -225,6 +230,7 @@
       render();
     } else if (ev.type === "progress" && ev.id === id && task) {
       Object.assign(task, { downloaded: ev.downloaded, size: ev.size, speed: ev.speed, hlsDone: ev.hlsDone, hlsTotal: ev.hlsTotal });
+      pushSpeed(ev.speed || 0);
       if (task.status === "connecting") task.status = "downloading";
       if (ev.segments.length) segments = ev.segments;
       connections = ev.connections;
@@ -245,5 +251,41 @@
     setDetails(detailsShown);
     render();
   })();
+// ----- speed chart (last 2 minutes)
+const speeds = [];
+let lastPush = 0;
+function pushSpeed(v) {
+  const now = Date.now();
+  if (now - lastPush < 900) return;
+  lastPush = now;
+  speeds.push(v);
+  if (speeds.length > 120) speeds.shift();
+  drawChart();
+}
+function drawChart() {
+  const c = $("#chart");
+  if (!c || c.offsetParent === null) return;
+  const w = (c.width = c.clientWidth), h = (c.height = c.clientHeight);
+  const g = c.getContext("2d");
+  const css = getComputedStyle(document.documentElement);
+  const max = Math.max(1, ...speeds) * 1.15;
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = css.getPropertyValue("--border-soft");
+  g.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (h * i) / 4 + 0.5); g.lineTo(w, (h * i) / 4 + 0.5); g.stroke(); }
+  if (speeds.length < 2) return;
+  const step = w / 119;
+  const x0 = w - (speeds.length - 1) * step;
+  g.beginPath();
+  speeds.forEach((v, i) => { const x = x0 + i * step, y = h - (v / max) * h; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  const accent = css.getPropertyValue("--seg-done").trim() || "#2f8be6";
+  g.strokeStyle = accent; g.lineWidth = 1.5; g.stroke();
+  g.lineTo(w, h); g.lineTo(x0, h); g.closePath();
+  g.globalAlpha = 0.18; g.fillStyle = accent; g.fill(); g.globalAlpha = 1;
+  $("#chartMax").textContent = `Cao nhất: ${fmtSpeed(Math.max(...speeds)) || "0"}`;
+  const nz = speeds.filter((v) => v > 0);
+  $("#chartAvg").textContent = nz.length ? `Trung bình: ${fmtSpeed(nz.reduce((a, b) => a + b, 0) / nz.length)}` : "";
+}
+$$(".tab").forEach((t) => t.addEventListener("click", () => setTimeout(drawChart, 0)));
 </script>
 </body></html>

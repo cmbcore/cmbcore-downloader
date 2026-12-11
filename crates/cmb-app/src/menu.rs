@@ -18,9 +18,12 @@ pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item(app, "add_url", "Thêm tải mới...", Some("Ctrl+N"))?)
         .item(&item(app, "batch_add", "Thêm tải hàng loạt...", Some("Ctrl+B"))?)
         .item(&item(app, "batch_clipboard", "Thêm tải hàng loạt từ clipboard", None)?)
+        .item(&item(app, "grabber", "Site Grabber...", Some("Ctrl+G"))?)
         .separator()
         .item(&item(app, "export", "Xuất danh sách...", None)?)
         .item(&item(app, "import", "Nhập danh sách...", None)?)
+        .item(&item(app, "backup", "Sao lưu danh sách và cài đặt...", None)?)
+        .item(&item(app, "restore", "Khôi phục từ bản sao lưu...", None)?)
         .separator()
         .item(&item(app, "exit", "Thoát", None)?)
         .build()?;
@@ -68,11 +71,13 @@ pub fn main_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item(app, "toggle_categories", "Ẩn/Hiện danh mục", None)?)
         .item(&theme)
         .item(&item(app, "reset_columns", "Đặt lại cột", None)?)
+        .separator()
+        .item(&item(app, "stats", "Thống kê tải về...", None)?)
         .build()?;
     let help = SubmenuBuilder::new(app, "Trợ &giúp")
         .item(&item(app, "browser_integration", "Tích hợp trình duyệt...", None)?)
         .item(&item(app, "open_ext_dir", "Mở thư mục extension", None)?)
-        .item(&item(app, "open_log", "Mở file nhật ký", None)?)
+        .item(&item(app, "open_log", "Xem nhật ký...", None)?)
         .separator()
         .item(&item(app, "about", "Giới thiệu", None)?)
         .build()?;
@@ -111,7 +116,7 @@ pub fn on_menu_event(app: &AppHandle, ev: MenuEvent) {
     match id.as_str() {
         "tray_show" => windows::show_main(app),
         "tray_add" => windows::open_add_url(app, crate::services::clipboard_url()),
-        "tray_start_queue" => state.mgr.start_queue(),
+        "tray_start_queue" => state.mgr.start_queue(cmb_core::MAIN_QUEUE),
         "tray_stop_all" => state.mgr.stop_all(),
         "tray_speed" => {
             let mut s = state.mgr.settings();

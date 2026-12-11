@@ -105,14 +105,23 @@ pub fn open_add_url(app: &AppHandle, url: Option<String>) {
 }
 
 pub fn open_file_info(app: &AppHandle, req: DownloadRequest) {
+    open_file_info_with_dir(app, req, None)
+}
+
+/// File info dialog; `dir` pre-selects the save folder (command line `/p`).
+pub fn open_file_info_with_dir(app: &AppHandle, req: DownloadRequest, dir: Option<String>) {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    let mut args = serde_json::to_value(req).unwrap_or_default();
+    if let (Some(d), Some(o)) = (dir, args.as_object_mut()) {
+        o.insert("saveDir".into(), json!(d));
+    }
     open(app, Spec {
         label: format!("fileinfo-{n}"),
         page: "fileinfo.html",
         title: "Thông tin tập tin tải về".into(),
         size: (600.0, 300.0),
         resizable: false,
-        args: serde_json::to_value(req).unwrap_or_default(),
+        args,
     });
 }
 
@@ -128,14 +137,14 @@ pub fn open_progress(app: &AppHandle, id: u64) {
     });
 }
 
-pub fn open_properties(app: &AppHandle, id: u64) {
+pub fn open_properties(app: &AppHandle, id: u64, tab: Option<&str>) {
     open(app, Spec {
         label: format!("props-{id}"),
         page: "properties.html",
         title: "Thuộc tính".into(),
-        size: (540.0, 360.0),
+        size: (560.0, 500.0),
         resizable: false,
-        args: json!({ "id": id }),
+        args: json!({ "id": id, "tab": tab }),
     });
 }
 
@@ -150,12 +159,39 @@ pub fn open_options(app: &AppHandle, tab: Option<&str>) {
     });
 }
 
+pub fn open_log(app: &AppHandle) {
+    open(app, Spec { label: "log".into(), page: "log.html", title: "Nhật ký".into(), size: (820.0, 480.0), resizable: true, args: json!({}) });
+}
+
+pub fn open_grabber_with(app: &AppHandle, url: &str, cookies: Option<&str>) {
+    // An open grabber window receives the new page through the "args" event.
+    open(app, Spec {
+        label: "grabber".into(),
+        page: "grabber.html",
+        title: "Site Grabber".into(),
+        size: (760.0, 540.0),
+        resizable: true,
+        args: json!({ "url": url, "cookies": cookies }),
+    });
+}
+
+pub fn open_grabber(app: &AppHandle, url: Option<&str>) {
+    open(app, Spec {
+        label: "grabber".into(),
+        page: "grabber.html",
+        title: "Site Grabber".into(),
+        size: (760.0, 540.0),
+        resizable: true,
+        args: json!({ "url": url }),
+    });
+}
+
 pub fn open_scheduler(app: &AppHandle) {
     open(app, Spec {
         label: "scheduler".into(),
         page: "scheduler.html",
         title: "Lập lịch".into(),
-        size: (560.0, 470.0),
+        size: (740.0, 480.0),
         resizable: false,
         args: json!({}),
     });

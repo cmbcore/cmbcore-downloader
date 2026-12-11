@@ -5,7 +5,7 @@ use cmb_core::{AddRequest, Settings, Status, Task};
 use cmb_proto::DownloadRequest;
 use serde::Serialize;
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 type R<T> = Result<T, String>;
@@ -18,6 +18,19 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
     tauri::generate_handler![
         list_tasks,
         get_task,
+        running_queues,
+        read_log,
+        backup,
+        restore,
+        grab_start,
+        grab_stop,
+        pick_file,
+        default_settings,
+        move_in_queue,
+        create_queue,
+        delete_queue,
+        checksum,
+        find_duplicate,
         probe_url,
         suggest_dir,
         categories,
@@ -98,8 +111,8 @@ fn suggest_dir(state: State<AppState>, file_name: String, category: Option<Strin
 }
 
 #[tauri::command]
-fn categories() -> Vec<&'static str> {
-    cmb_core::category::all()
+fn categories(state: State<AppState>) -> Vec<String> {
+    std::iter::once(cmb_core::category::GENERAL.to_string()).chain(state.mgr.settings().categories.into_iter().map(|c| c.name)).collect()
 }
 
 // Commands that open windows are async: on Windows a window created from a
@@ -116,17 +129,18 @@ async fn add_download(app: AppHandle, req: AddRequest, show_progress: Option<boo
 }
 
 #[tauri::command]
-fn add_many(state: State<AppState>, items: Vec<AddRequest>, start_queue: bool) -> R<usize> {
+fn add_many(state: State<AppState>, items: Vec<AddRequest>, start_queue: bool, queue: Option<String>) -> R<usize> {
+    let queue = queue.unwrap_or_else(|| cmb_core::MAIN_QUEUE.into());
     let mut n = 0;
     for mut it in items {
         it.start = false;
-        it.queue = Some(cmb_core::manager::MAIN_QUEUE.into());
+        it.queue = Some(queue.clone());
         if state.mgr.add(it).is_ok() {
             n += 1;
         }
     }
     if start_queue {
-        state.mgr.start_queue();
+        state.mgr.start_queue(&queue);
     }
     Ok(n)
 }
@@ -200,19 +214,139 @@ fn set_queue(state: State<AppState>, ids: Vec<u64>, queue: Option<String>) {
     state.mgr.set_queue(&ids, queue);
 }
 
-#[tauri::command]
-fn start_queue(state: State<AppState>) {
-    state.mgr.start_queue();
+fn qid(id: Option<String>) -> String {
+    id.filter(|s| !s.is_empty()).unwrap_or_else(|| cmb_core::MAIN_QUEUE.into())
 }
 
 #[tauri::command]
-fn stop_queue(state: State<AppState>) {
-    state.mgr.stop_queue();
+fn start_queue(state: State<AppState>, id: Option<String>) {
+    state.mgr.start_queue(&qid(id));
 }
 
 #[tauri::command]
-fn queue_running(state: State<AppState>) -> bool {
-    state.mgr.queue_running()
+fn stop_queue(state: State<AppState>, id: Option<String>) {
+    state.mgr.stop_queue(&qid(id));
+}
+
+#[tauri::command]
+fn queue_running(state: State<AppState>, id: Option<String>) -> bool {
+    state.mgr.queue_running(&qid(id))
+}
+
+#[tauri::command]
+fn running_queues(state: State<AppState>) -> Vec<String> {
+    state.mgr.running_queues()
+}
+
+/// Move downloads up (-1) / down (+1) in their queue.
+#[tauri::command]
+fn move_in_queue(state: State<AppState>, ids: Vec<u64>, delta: i32) {
+    state.mgr.move_in_queue(&ids, delta);
+}
+
+/// Create a queue; returns its id.
+#[tauri::command]
+fn create_queue(state: State<AppState>, name: String) -> R<String> {
+    let mut s = state.mgr.settings();
+    let id = format!("q{}", chrono::Local::now().timestamp_millis());
+    s.queues.push(cmb_core::QueueDef { id: id.clone(), name, ..Default::default() });
+    state.mgr.set_settings(s).map_err(err)?;
+    Ok(id)
+}
+
+/// Delete a queue: its downloads go back to "no queue".
+#[tauri::command]
+fn delete_queue(state: State<AppState>, id: String) -> R<()> {
+    if id == cmb_core::MAIN_QUEUE {
+        return Err("Không thể xóa hàng đợi chính".into());
+    }
+    state.mgr.stop_queue(&id);
+    let ids: Vec<u64> = state.mgr.tasks().iter().filter(|t| t.queue.as_deref() == Some(id.as_str())).map(|t| t.id).collect();
+    state.mgr.set_queue(&ids, None);
+    let mut s = state.mgr.settings();
+    s.queues.retain(|q| q.id != id);
+    state.mgr.set_settings(s).map_err(err)
+}
+
+/// Last lines of the log file.
+#[tauri::command]
+fn read_log(lines: Option<usize>) -> String {
+    let p = cmb_core::settings::data_dir().join("cmbcore.log");
+    let text = std::fs::read(&p).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let all: Vec<&str> = text.lines().collect();
+    let n = lines.unwrap_or(1000);
+    all[all.len().saturating_sub(n)..].join("\n")
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Backup {
+    app: String,
+    version: String,
+    settings: Settings,
+    tasks: Vec<Task>,
+}
+
+/// Save settings + download list to a JSON file.
+#[tauri::command]
+async fn backup(app: AppHandle) -> R<Option<String>> {
+    let name = format!("CMBCore-backup-{}.json", chrono::Local::now().format("%Y%m%d-%H%M"));
+    let Some(p) = app.dialog().file().set_file_name(&name).add_filter("JSON", &["json"]).blocking_save_file() else { return Ok(None) };
+    let p = p.into_path().map_err(err)?;
+    let st = app.state::<AppState>();
+    let b = Backup { app: "CMBCore Downloader".into(), version: env!("CARGO_PKG_VERSION").into(), settings: st.mgr.settings(), tasks: st.mgr.tasks() };
+    std::fs::write(&p, serde_json::to_vec_pretty(&b).map_err(err)?).map_err(err)?;
+    Ok(Some(p.to_string_lossy().into_owned()))
+}
+
+/// Restore settings and add the downloads from a backup that are not in the list yet.
+#[tauri::command]
+async fn restore(app: AppHandle) -> R<Option<usize>> {
+    let Some(p) = app.dialog().file().add_filter("JSON", &["json"]).blocking_pick_file() else { return Ok(None) };
+    let p = p.into_path().map_err(err)?;
+    let b: Backup = serde_json::from_slice(&std::fs::read(&p).map_err(err)?).map_err(|e| format!("Tập tin sao lưu không hợp lệ: {e}"))?;
+    let st = app.state::<AppState>();
+    st.mgr.set_settings(b.settings).map_err(err)?;
+    Ok(Some(st.mgr.import_tasks(b.tasks)))
+}
+
+static GRAB: std::sync::Mutex<Option<tokio_util::sync::CancellationToken>> = std::sync::Mutex::new(None);
+
+/// Start the Site Grabber; progress goes to the "grab" event, the result is returned.
+#[tauri::command]
+async fn grab_start(app: AppHandle, opts: cmb_core::grabber::GrabOptions) -> R<Vec<cmb_core::grabber::FoundFile>> {
+    let token = tokio_util::sync::CancellationToken::new();
+    if let Some(old) = GRAB.lock().unwrap().replace(token.clone()) {
+        old.cancel();
+    }
+    let g = app.state::<AppState>().mgr.grabber(opts);
+    let a = app.clone();
+    let res = g.run(token, move |ev| {
+        let _ = a.emit_to("grabber", "grab", &ev);
+    });
+    res.await.map_err(err)
+}
+
+#[tauri::command]
+fn grab_stop() {
+    if let Some(t) = GRAB.lock().unwrap().take() {
+        t.cancel();
+    }
+}
+
+/// MD5 / SHA-1 / SHA-256 of a completed download.
+#[tauri::command]
+async fn checksum(app: AppHandle, id: u64, algo: String) -> R<String> {
+    let t = app.state::<AppState>().mgr.task(id).ok_or("Không tìm thấy")?;
+    let path = t.final_path();
+    tauri::async_runtime::spawn_blocking(move || cmb_core::checksum::file_checksum(&path, &algo).map_err(err))
+        .await
+        .map_err(err)?
+}
+
+/// Existing download with the same URL or target file (for the duplicate prompt).
+#[tauri::command]
+fn find_duplicate(state: State<AppState>, url: String, path: Option<String>) -> Option<Task> {
+    state.mgr.find_duplicate(&url, path.as_deref().map(std::path::Path::new))
 }
 
 /// "Refresh download address": open the page the file came from and wait for the
@@ -326,6 +460,21 @@ async fn browse_folder(app: AppHandle, start: Option<String>) -> R<Option<String
 }
 
 #[tauri::command]
+async fn pick_file(app: AppHandle, filters: Option<Vec<(String, Vec<String>)>>) -> R<Option<String>> {
+    let mut d = app.dialog().file();
+    for (name, exts) in filters.unwrap_or_default() {
+        let e: Vec<&str> = exts.iter().map(String::as_str).collect();
+        d = d.add_filter(name, &e);
+    }
+    Ok(d.blocking_pick_file().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn default_settings() -> Settings {
+    Settings::default()
+}
+
+#[tauri::command]
 async fn save_as_dialog(app: AppHandle, path: String) -> R<Option<String>> {
     let p = PathBuf::from(&path);
     let mut d = app.dialog().file();
@@ -351,10 +500,12 @@ async fn open_window(app: AppHandle, kind: String, args: Option<serde_json::Valu
             }
         }
         "progress" => id.into_iter().for_each(|id| windows::open_progress(&app, id)),
-        "properties" => id.into_iter().for_each(|id| windows::open_properties(&app, id)),
+        "properties" => id.into_iter().for_each(|id| windows::open_properties(&app, id, args.get("tab").and_then(|v| v.as_str()))),
         "refresh" => id.into_iter().for_each(|id| windows::open_refresh(&app, id)),
         "options" => windows::open_options(&app, args.get("tab").and_then(|v| v.as_str())),
         "scheduler" => windows::open_scheduler(&app),
+        "log" => windows::open_log(&app),
+        "grabber" => windows::open_grabber(&app, args.get("url").and_then(|v| v.as_str())),
         "about" => windows::open_about(&app),
         "batch" => {
             let items: Vec<DownloadRequest> =

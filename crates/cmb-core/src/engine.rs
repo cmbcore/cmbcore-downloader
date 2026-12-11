@@ -80,6 +80,8 @@ pub struct Ctx {
     pub task_limit: Arc<Limiter>,
     pub cancel: CancellationToken,
     pub connections: usize,
+    /// Limits connections per host (shared by all downloads).
+    pub host_limit: Option<Arc<tokio::sync::Semaphore>>,
     pub resumable: bool,
     pub max_retries: u32,
     pub read_timeout: Duration,
@@ -160,6 +162,13 @@ async fn worker(ctx: Arc<Ctx>, shared: Arc<Shared>, stop: CancellationToken) -> 
         if stop.is_cancelled() {
             return Ok(());
         }
+        let _permit = match &ctx.host_limit {
+            Some(sem) => tokio::select! {
+                _ = stop.cancelled() => return Ok(()),
+                p = sem.clone().acquire_owned() => p.ok(),
+            },
+            None => None,
+        };
         let Some(i) = claim(&shared, ctx.resumable) else { return Ok(()) };
         let res = fetch(&ctx, &shared, &stop, i).await;
         release(&shared, i);
@@ -180,21 +189,17 @@ async fn worker(ctx: Arc<Ctx>, shared: Arc<Shared>, stop: CancellationToken) -> 
     }
 }
 
-async fn fetch(ctx: &Ctx, shared: &Shared, stop: &CancellationToken, i: usize) -> Result<()> {
-    let (start_pos, end) = {
-        let s = shared.slots.lock().unwrap()[i].seg;
-        (s.pos, s.end)
-    };
+async fn http_stream(ctx: &Ctx, stop: &CancellationToken, start_pos: u64, end: u64) -> Result<futures_util::stream::BoxStream<'static, Result<bytes::Bytes>>> {
     let req = if ctx.resumable {
-        // Ask until the end of the file so a split segment can keep streaming if needed;
-        // we stop reading at our (possibly shrinking) segment end anyway.
+        // Ask until our segment end; a split may shrink the segment later and we simply
+        // stop reading at the new end.
         let end_incl = (end != u64::MAX).then(|| end - 1);
         ctx.params.get_range(&ctx.client, &ctx.url, start_pos, end_incl)
     } else {
         ctx.params.get(&ctx.client, &ctx.url)
     };
     let resp = tokio::select! {
-        _ = stop.cancelled() => return Ok(()),
+        _ = stop.cancelled() => return Ok(futures_util::stream::empty().boxed()),
         r = req.send() => r?,
     };
     let status = resp.status();
@@ -216,8 +221,23 @@ async fn fetch(ctx: &Ctx, shared: &Shared, stop: &CancellationToken, i: usize) -
             return Err(Error::RangeNotSupported);
         }
     }
+    Ok(resp.bytes_stream().map(|r| r.map_err(Error::from)).boxed())
+}
 
-    let mut stream = resp.bytes_stream();
+async fn fetch(ctx: &Ctx, shared: &Shared, stop: &CancellationToken, i: usize) -> Result<()> {
+    let (start_pos, end) = {
+        let s = shared.slots.lock().unwrap()[i].seg;
+        (s.pos, s.end)
+    };
+    let mut stream: futures_util::stream::BoxStream<'static, Result<bytes::Bytes>> = if ctx.url.starts_with("ftp://") {
+        let offset = if ctx.resumable { start_pos } else { 0 };
+        tokio::select! {
+            _ = stop.cancelled() => return Ok(()),
+            r = crate::ftp::retr_stream(&ctx.url, &ctx.params, offset) => r?,
+        }
+    } else {
+        http_stream(ctx, stop, start_pos, end).await?
+    };
     loop {
         let next = tokio::select! {
             _ = stop.cancelled() => return Ok(()),

@@ -2,6 +2,10 @@
 //! resume, retry, speed limiting, HLS, queue and persistence.
 
 pub mod category;
+pub mod checksum;
+pub mod dash;
+pub mod ftp;
+pub mod grabber;
 pub mod engine;
 pub mod error;
 pub mod hls;
@@ -15,5 +19,5 @@ pub mod util;
 
 pub use error::{Error, Result};
 pub use manager::{AddRequest, Event, FreshLink, Manager};
-pub use settings::Settings;
+pub use settings::{CategoryDef, QueueDef, Settings, SiteLogin, MAIN_QUEUE};
 pub use task::{DownloadKind, Segment, Status, Task};

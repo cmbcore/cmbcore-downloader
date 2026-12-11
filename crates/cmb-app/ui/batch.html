@@ -12,8 +12,8 @@
   <fieldset id="pattern"><legend>Mẫu địa chỉ</legend><div class="col">
     <div class="row"><span>Địa chỉ</span><input id="tpl" type="text" class="grow" placeholder="https://example.com/files/part*.zip" spellcheck="false"></div>
     <div class="row">
-      <span>Thay * bằng số từ</span><input id="from" type="number" value="1" style="width:70px">
-      <span>đến</span><input id="to" type="number" value="10" style="width:70px">
+      <span>Thay * bằng (số hoặc chữ a-z) từ</span><input id="from" type="text" value="1" style="width:60px">
+      <span>đến</span><input id="to" type="text" value="10" style="width:60px">
       <span>Độ dài số</span><input id="width" type="number" value="1" min="1" max="8" style="width:55px">
       <span class="muted">(vd 3 → 001)</span>
       <span class="grow"></span><button id="gen">Tạo danh sách</button>
@@ -26,6 +26,7 @@
   </div>
   <div class="list"><table class="grid" id="grid"><thead><tr><th></th><th>Tên tập tin</th><th>Kiểu</th><th>Địa chỉ</th></tr></thead><tbody id="rows"></tbody></table></div>
   <div class="buttons">
+    <span>Hàng đợi:</span><select id="qsel"></select>
     <button id="queue">Thêm vào hàng đợi</button>
     <button id="start" class="default">Bắt đầu tải</button>
     <button id="cancel">Hủy</button>
@@ -60,22 +61,30 @@
   $("#gen").onclick = () => {
     const tpl = $("#tpl").value.trim();
     if (!tpl.includes("*")) return alert("Địa chỉ mẫu phải chứa dấu *");
-    const a = +$("#from").value, b = +$("#to").value, w = +$("#width").value || 1;
-    if (Math.abs(b - a) > 10000) return alert("Tối đa 10000 liên kết");
+    const fa = $("#from").value.trim(), fb = $("#to").value.trim(), w = +$("#width").value || 1;
     const out = [];
-    for (let n = a; a <= b ? n <= b : n >= b; n += a <= b ? 1 : -1) out.push({ url: tpl.replace(/\*/g, String(n).padStart(w, "0")) });
+    if (/^[a-z]$/i.test(fa) && /^[a-z]$/i.test(fb)) {
+      // letters a..z
+      const x = fa.charCodeAt(0), y = fb.charCodeAt(0);
+      for (let c = x; x <= y ? c <= y : c >= y; c += x <= y ? 1 : -1) out.push({ url: tpl.replace(/\*/g, String.fromCharCode(c)) });
+    } else {
+      const a = parseInt(fa, 10), b = parseInt(fb, 10);
+      if (isNaN(a) || isNaN(b)) return alert("Nhập số (0-9999) hoặc chữ cái (a-z)");
+      if (Math.abs(b - a) > 10000) return alert("Tối đa 10000 liên kết");
+      for (let n = a; a <= b ? n <= b : n >= b; n += a <= b ? 1 : -1) out.push({ url: tpl.replace(/\*/g, String(n).padStart(w, "0")) });
+    }
     setItems(out);
   };
   async function add(startQueue) {
     const chosen = items.filter((i) => i.visible && i.checked);
     if (!chosen.length) return alert("Chưa chọn liên kết nào");
     const reqs = chosen.map((i) => ({ url: i.url, fileName: i.filename || null, referer: i.referer || referer, cookies: i.cookies || null, userAgent: i.userAgent || null }));
-    try { await invoke("add_many", { items: reqs, startQueue }); closeSelf(); } catch (e) { showError(e); }
+    try { await invoke("add_many", { items: reqs, startQueue, queue: $("#qsel").value }); closeSelf(); } catch (e) { showError(e); }
   }
   $("#queue").onclick = () => add(false);
   $("#start").onclick = () => add(true);
   $("#cancel").onclick = closeSelf;
-  applyTheme();
+  applyTheme().then((st) => { $("#qsel").innerHTML = st.queues.map((q) => `<option value="${esc(q.id)}">${esc(q.name)}</option>`).join(""); });
   if (ARGS.mode === "pattern") $("#pattern").style.display = "block";
   setItems(ARGS.items || []);
 </script>

@@ -3,7 +3,7 @@
 pub const GENERAL: &str = "General";
 
 pub const CATEGORIES: &[(&str, &[&str])] = &[
-    ("Compressed", &["zip", "rar", "7z", "gz", "tgz", "bz2", "xz", "tar", "arj", "ace", "sit", "sitx", "sea", "lzh", "z", "cab", "iso", "img"]),
+    ("Compressed", &["zip", "rar", "r0*", "r1*", "7z", "gz", "tgz", "bz2", "xz", "tar", "arj", "ace", "sit", "sitx", "sea", "lzh", "z", "cab", "iso", "img"]),
     ("Documents", &["doc", "docx", "pdf", "ppt", "pptx", "pps", "xls", "xlsx", "odt", "ods", "odp", "rtf", "txt", "epub", "csv"]),
     ("Music", &["mp3", "wav", "wma", "mpa", "ram", "ra", "aac", "aif", "aiff", "m4a", "flac", "ogg", "opus", "mid"]),
     ("Programs", &["exe", "msi", "msu", "msix", "appx", "apk", "dmg", "pkg", "deb", "rpm", "bat", "jar"]),
@@ -21,7 +21,7 @@ pub fn for_file_name(name: &str) -> &'static str {
         None => return GENERAL,
     };
     for (cat, exts) in CATEGORIES {
-        if exts.contains(&ext.as_str()) || (ext.len() == 3 && (ext.starts_with("r0") || ext.starts_with("r1")) && *cat == "Compressed") {
+        if exts.iter().any(|p| p.strip_suffix('*').map_or(*p == ext, |pre| ext.starts_with(pre))) {
             return cat;
         }
     }

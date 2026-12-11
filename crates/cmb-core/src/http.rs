@@ -6,15 +6,30 @@ use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use serde::Serialize;
 use std::time::Duration;
 
-pub fn build_client(connect_timeout: Duration) -> Client {
-    Client::builder()
-        .connect_timeout(connect_timeout)
+/// HTTP client honouring the proxy and timeout settings.
+pub fn build_client(s: &crate::Settings) -> Client {
+    let mut b = Client::builder()
+        .connect_timeout(Duration::from_secs(s.timeout_secs.max(5)))
         .redirect(reqwest::redirect::Policy::limited(15))
         .tcp_keepalive(Duration::from_secs(30))
-        .pool_max_idle_per_host(32)
-        .danger_accept_invalid_certs(false)
-        .build()
-        .expect("http client")
+        .pool_max_idle_per_host(32);
+    match s.proxy_mode.as_str() {
+        "none" => b = b.no_proxy(),
+        "manual" if !s.proxy_url.trim().is_empty() => match reqwest::Proxy::all(s.proxy_url.trim()) {
+            Ok(mut p) => {
+                if !s.proxy_user.is_empty() {
+                    p = p.basic_auth(&s.proxy_user, &s.proxy_pass);
+                }
+                b = b.proxy(p);
+            }
+            Err(e) => tracing::error!("proxy {}: {e}", s.proxy_url),
+        },
+        _ => {} // system proxy (environment + Windows settings)
+    }
+    b.build().unwrap_or_else(|e| {
+        tracing::error!("http client: {e}");
+        Client::new()
+    })
 }
 
 /// Request parameters taken from a task (cookies, referer, user agent...).
@@ -24,15 +39,18 @@ pub struct ReqParams {
     pub cookies: Option<String>,
     pub user_agent: String,
     pub headers: Vec<(String, String)>,
+    /// HTTP basic auth (from "Site logins").
+    pub auth: Option<(String, String)>,
 }
 
 impl ReqParams {
-    pub fn from_task(t: &Task, default_ua: &str) -> Self {
+    pub fn from_task(t: &Task, s: &crate::Settings) -> Self {
         Self {
             referer: t.referer.clone(),
             cookies: t.cookies.clone(),
-            user_agent: t.user_agent.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| default_ua.to_string()),
+            user_agent: t.user_agent.clone().filter(|u| !u.is_empty()).unwrap_or_else(|| s.user_agent.clone()),
             headers: t.headers.clone(),
+            auth: s.login_for(&t.url),
         }
     }
 
@@ -58,7 +76,11 @@ impl ReqParams {
                 h.insert(k, v);
             }
         }
-        client.get(url).headers(h)
+        let rb = client.get(url).headers(h);
+        match &self.auth {
+            Some((u, p)) => rb.basic_auth(u, Some(p)),
+            None => rb,
+        }
     }
 
     pub fn get_range(&self, client: &Client, url: &str, start: u64, end_inclusive: Option<u64>) -> RequestBuilder {

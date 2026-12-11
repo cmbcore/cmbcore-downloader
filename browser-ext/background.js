@@ -134,12 +134,27 @@ async function sendDownload({ url, referer, filename, size, mime, kind, pageTitl
 
 // ------------------------------------------------------------------ capture browser downloads
 
+function globToRegExp(p) {
+  return new RegExp("^" + p.trim().replace(/[.+^${}()|[\]\\?]/g, "\\$&").replace(/\*/g, ".*") + "$", "i");
+}
+function skippedUrl(url) {
+  const list = config.skipUrls || [];
+  if (!list.length) return false;
+  let hp = url;
+  try {
+    const u = new URL(url);
+    hp = u.host + u.pathname;
+  } catch (_) {}
+  return list.some((p) => p.trim() && (globToRegExp(p).test(hp) || globToRegExp(p).test(url)));
+}
+
 function shouldCapture(item) {
   const url = item.finalUrl || item.url;
   if (!connected || !localEnabled || !config.enabled) return false;
   if (!/^https?:/i.test(url)) return false; // blob:, data:, file: stay in the browser
   if (Date.now() < skipUntil) return false; // Alt+click
   if (blacklisted(url) || blacklisted(item.referrer || "")) return false;
+  if (skippedUrl(url)) return false;
   if (config.captureAll) return true; // the app waits for a fresh link of an expired download
   const size = item.totalBytes > 0 ? item.totalBytes : item.fileSize;
   if (config.minSize && size > 0 && size < config.minSize) return false;
@@ -181,6 +196,7 @@ chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({ id: "cmb-media", title: "Tải video/âm thanh này bằng CMBCore", contexts: ["video", "audio"] });
     chrome.contextMenus.create({ id: "cmb-selected", title: "Tải các liên kết đã chọn bằng CMBCore", contexts: ["selection"] });
     chrome.contextMenus.create({ id: "cmb-all", title: "Tải tất cả liên kết bằng CMBCore", contexts: ["page"] });
+    chrome.contextMenus.create({ id: "cmb-grab", title: "Quét trang này bằng CMBCore Site Grabber", contexts: ["page"] });
   });
 });
 
@@ -209,6 +225,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       const best = list.find((m) => m.kind === "hls") || list[0];
       if (best) downloadMedia(best, tab);
     }
+  } else if (info.menuItemId === "cmb-grab") {
+    send({ type: "grab", url: info.pageUrl, cookies: await cookiesFor(info.pageUrl) });
   } else if (info.menuItemId === "cmb-all" || info.menuItemId === "cmb-selected") {
     try {
       const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: collectLinks, args: [info.menuItemId === "cmb-selected"] });
@@ -264,12 +282,8 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 chrome.tabs.onRemoved.addListener((tabId) => media.delete(tabId));
 
 function downloadMedia(m, tab) {
-  if (m.kind === "dash") {
-    lastError = "Luồng DASH (.mpd) chưa được hỗ trợ";
-    return false;
-  }
   const title = safeTitle(tab?.title);
-  const name = m.kind === "hls" ? `${title}.mp4` : nameFromUrl(m.url) || `${title}.${(m.mime || "video/mp4").split("/")[1] || "mp4"}`;
+  const name = m.kind === "hls" || m.kind === "dash" ? `${title}.mp4` : nameFromUrl(m.url) || `${title}.${(m.mime || "video/mp4").split("/")[1] || "mp4"}`;
   return sendDownload({ url: m.url, kind: m.kind, referer: tab?.url, filename: name, size: m.size, mime: m.mime, pageTitle: tab?.title });
 }
 

@@ -1,6 +1,6 @@
 //! End-to-end tests against a tiny local HTTP server.
 
-use cmb_core::{AddRequest, Event, Manager, Status};
+use cmb_core::{AddRequest, Event, Manager, Status, MAIN_QUEUE};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -167,10 +167,10 @@ async fn queue_runs_and_finishes() {
         })
         .unwrap();
     }
-    m.start_queue();
+    m.start_queue(MAIN_QUEUE);
     tokio::time::timeout(Duration::from_secs(60), async {
         loop {
-            if let Ok(Event::QueueDone) = rx.recv().await {
+            if let Ok(Event::QueueDone { .. }) = rx.recv().await {
                 break;
             }
         }
@@ -233,4 +233,103 @@ async fn expired_link_is_refreshed_and_resumed() {
     let got = std::fs::read(t.final_path()).unwrap();
     let diff = got.iter().zip(data.iter()).position(|(a, b)| a != b);
     assert!(got.len() == data.len() && diff.is_none(), "len {} vs {}, first diff {:?}, segs {:?}", got.len(), data.len(), diff, t.segments);
+}
+
+/// Tiny FTP server: anonymous login, SIZE, REST, EPSV, RETR of one in-memory file.
+async fn ftp_server(data: Arc<Vec<u8>>) -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (sock, _) = l.accept().await.unwrap();
+            let data = data.clone();
+            tokio::spawn(async move {
+                let (r, mut w) = sock.into_split();
+                let mut r = tokio::io::BufReader::new(r);
+                w.write_all(b"220 hi\r\n").await.unwrap();
+                let mut rest = 0usize;
+                let mut pasv: Option<TcpListener> = None;
+                let mut line = String::new();
+                loop {
+                    line.clear();
+                    if tokio::io::AsyncBufReadExt::read_line(&mut r, &mut line).await.unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let cmd = line.trim().to_string();
+                    let verb = cmd.split(' ').next().unwrap().to_ascii_uppercase();
+                    let reply = match verb.as_str() {
+                        "USER" => "331 pass\r\n".to_string(),
+                        "PASS" => "230 ok\r\n".into(),
+                        "TYPE" => "200 ok\r\n".into(),
+                        "SIZE" => format!("213 {}\r\n", data.len()),
+                        "MDTM" => "213 20260101000000\r\n".into(),
+                        "REST" => {
+                            rest = cmd[5..].trim().parse().unwrap();
+                            "350 ok\r\n".into()
+                        }
+                        "EPSV" => {
+                            let pl = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                            let p = pl.local_addr().unwrap().port();
+                            pasv = Some(pl);
+                            format!("229 Entering (|||{p}|)\r\n")
+                        }
+                        "RETR" => {
+                            w.write_all(b"150 sending\r\n").await.unwrap();
+                            let (mut d, _) = pasv.take().unwrap().accept().await.unwrap();
+                            // send slowly in chunks so parallel connections overlap
+                            for chunk in data[rest..].chunks(64 * 1024) {
+                                if d.write_all(chunk).await.is_err() {
+                                    break;
+                                }
+                            }
+                            drop(d);
+                            "226 done\r\n".into()
+                        }
+                        "QUIT" => {
+                            let _ = w.write_all(b"221 bye\r\n").await;
+                            return;
+                        }
+                        _ => "502 no\r\n".into(),
+                    };
+                    if w.write_all(reply.as_bytes()).await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    port
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ftp_multi_connection_download() {
+    let data: Arc<Vec<u8>> = Arc::new((0..3_000_000u32).map(|i| (i * 7 % 251) as u8).collect());
+    let port = ftp_server(data.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    let m = Manager::with_dir(tokio::runtime::Handle::current(), dir.path().join("data"));
+    let mut rx = m.subscribe();
+    let t = m
+        .add(AddRequest {
+            url: format!("ftp://127.0.0.1:{port}/pub/file.bin"),
+            save_dir: Some(dir.path().to_path_buf()),
+            start: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let done = tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            match rx.recv().await {
+                Ok(Event::Completed { .. }) => return Ok(()),
+                Ok(Event::Failed { error, .. }) => return Err(error),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("timeout");
+    done.unwrap();
+    let got = std::fs::read(dir.path().join("file.bin")).unwrap();
+    assert_eq!(got.len(), data.len());
+    assert!(got == *data);
+    assert!(m.task(t.id).unwrap().resumable);
 }

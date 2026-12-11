@@ -43,6 +43,11 @@ pub enum ToApp {
         items: Vec<DownloadRequest>,
         referer: Option<String>,
     },
+    /// Open the Site Grabber on a page (with the page's cookies).
+    Grab {
+        url: String,
+        cookies: Option<String>,
+    },
     Ping,
 }
 
@@ -59,6 +64,9 @@ pub struct ExtConfig {
     pub show_video_button: bool,
     /// The app waits for a fresh link of an expired download: capture every download.
     pub capture_all: bool,
+    /// URL patterns (`*` wildcard) never captured, e.g. `*.update.microsoft.com/*`.
+    #[serde(default)]
+    pub skip_urls: Vec<String>,
 }
 
 /// Messages travelling towards the extension.

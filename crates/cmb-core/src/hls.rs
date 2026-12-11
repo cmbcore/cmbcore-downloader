@@ -155,34 +155,63 @@ pub struct HlsShared {
     pub total: AtomicUsize,
     pub written: AtomicU64,
     pub received: AtomicU64,
+    /// Per track: (parts written, bytes written) – saved for resume.
+    pub tracks: std::sync::Mutex<Vec<(usize, u64)>>,
+}
+
+impl HlsShared {
+    pub fn new(resume: &[(usize, u64)]) -> Self {
+        Self {
+            done: AtomicUsize::new(resume.iter().map(|r| r.0).sum()),
+            total: AtomicUsize::new(0),
+            written: AtomicU64::new(resume.iter().map(|r| r.1).sum()),
+            received: AtomicU64::new(0),
+            tracks: std::sync::Mutex::new(resume.to_vec()),
+        }
+    }
 }
 
 pub struct HlsCtx {
     pub client: Client,
     pub params: ReqParams,
     pub url: String,
-    pub part_path: PathBuf,
     pub global_limit: Arc<Limiter>,
     pub cancel: CancellationToken,
     pub connections: usize,
     pub max_retries: u32,
     pub read_timeout: Duration,
-    /// Segments already written and their byte length (resume).
-    pub resume_done: usize,
-    pub resume_bytes: u64,
 }
 
-async fn get_bytes(ctx: &HlsCtx, url: &str) -> Result<Vec<u8>> {
+/// One piece of a segmented stream.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub url: String,
+    pub key: Option<Key>,
+    pub seq: u64,
+    /// Inclusive byte range inside `url`.
+    pub range: Option<(u64, u64)>,
+}
+
+/// A stream written to its own file (HLS: one track; DASH: video + audio).
+#[derive(Debug, Clone)]
+pub struct Track {
+    pub parts: Vec<Part>,
+    pub path: PathBuf,
+}
+
+async fn get_bytes(ctx: &HlsCtx, url: &str, range: Option<(u64, u64)>) -> Result<Vec<u8>> {
     let mut attempt = 0;
     loop {
         let r: Result<Vec<u8>> = async {
-            let resp = tokio::time::timeout(ctx.read_timeout * 4, ctx.params.get(&ctx.client, url).send())
-                .await
-                .map_err(|_| Error::Timeout)??;
+            let req = match range {
+                Some((a, b)) => ctx.params.get_range(&ctx.client, url, a, Some(b)),
+                None => ctx.params.get(&ctx.client, url),
+            };
+            let resp = tokio::time::timeout(ctx.read_timeout * 4, req.send()).await.map_err(|_| Error::Timeout)??;
             if !resp.status().is_success() {
                 return Err(Error::Status(resp.status().as_u16()));
             }
-            let body = tokio::time::timeout(ctx.read_timeout * 4, resp.bytes()).await.map_err(|_| Error::Timeout)??;
+            let body = tokio::time::timeout(ctx.read_timeout * 8, resp.bytes()).await.map_err(|_| Error::Timeout)??;
             Ok(body.to_vec())
         }
         .await;
@@ -196,11 +225,15 @@ async fn get_bytes(ctx: &HlsCtx, url: &str) -> Result<Vec<u8>> {
     }
 }
 
+pub async fn fetch_text(ctx: &HlsCtx, url: &str) -> Result<String> {
+    Ok(String::from_utf8_lossy(&get_bytes(ctx, url, None).await?).to_string())
+}
+
 /// Resolve a (master or media) playlist URL to a media playlist.
 pub async fn load_media_playlist(ctx: &HlsCtx) -> Result<MediaPlaylist> {
     let mut url = ctx.url.clone();
     for _ in 0..3 {
-        let text = String::from_utf8_lossy(&get_bytes(ctx, &url).await?).to_string();
+        let text = fetch_text(ctx, &url).await?;
         let base = Url::parse(&url).map_err(|e| Error::BadUrl(e.to_string()))?;
         match parse(&text, &base)? {
             Playlist::Media(m) => return Ok(m),
@@ -212,69 +245,120 @@ pub async fn load_media_playlist(ctx: &HlsCtx) -> Result<MediaPlaylist> {
     Err(Error::Playlist("lồng playlist quá sâu".into()))
 }
 
-pub async fn run(ctx: Arc<HlsCtx>, shared: Arc<HlsShared>) -> Result<Outcome> {
-    let playlist = load_media_playlist(&ctx).await?;
-    let mut jobs: Vec<(String, Option<Key>, u64)> = vec![];
+/// HLS playlist -> one track.
+pub async fn hls_tracks(ctx: &HlsCtx, part_path: &Path) -> Result<Vec<Track>> {
+    let playlist = load_media_playlist(ctx).await?;
+    let mut parts = vec![];
     if let Some(init) = &playlist.init {
-        jobs.push((init.clone(), None, 0));
+        parts.push(Part { url: init.clone(), key: None, seq: 0, range: None });
     }
-    jobs.extend(playlist.segments.iter().map(|s| (s.url.clone(), s.key.clone(), s.seq)));
-    shared.total.store(jobs.len(), Ordering::Relaxed);
+    parts.extend(playlist.segments.iter().map(|s| Part { url: s.url.clone(), key: s.key.clone(), seq: s.seq, range: None }));
+    Ok(vec![Track { parts, path: part_path.to_path_buf() }])
+}
 
-    let file = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(&ctx.part_path)?;
-    let (mut done, mut offset) = (ctx.resume_done.min(jobs.len()), ctx.resume_bytes);
-    if done == 0 {
+/// Stream a whole (possibly big) file into `file` starting at `offset`.
+async fn stream_whole(ctx: &HlsCtx, url: &str, file: &std::fs::File, mut offset: u64, shared: &HlsShared) -> Result<u64> {
+    let req = if offset > 0 { ctx.params.get_range(&ctx.client, url, offset, None) } else { ctx.params.get(&ctx.client, url) };
+    let resp = req.send().await?;
+    if !resp.status().is_success() {
+        return Err(Error::Status(resp.status().as_u16()));
+    }
+    if offset > 0 && resp.status() != reqwest::StatusCode::PARTIAL_CONTENT {
         offset = 0;
+        file.set_len(0)?;
     }
-    file.set_len(offset)?;
-    shared.done.store(done, Ordering::Relaxed);
-    shared.written.store(offset, Ordering::Relaxed);
-
-    let keys: Arc<Mutex<HashMap<String, [u8; 16]>>> = Default::default();
-    let mut results = stream::iter(jobs.into_iter().skip(done))
-        .map(|(url, key, seq)| {
-            let (ctx, keys) = (ctx.clone(), keys.clone());
-            async move {
-                let mut data = get_bytes(&ctx, &url).await?;
-                ctx.global_limit.acquire(data.len()).await;
-                if let Some(k) = key {
-                    let kb = {
-                        let mut cache = keys.lock().await;
-                        match cache.get(&k.uri) {
-                            Some(v) => *v,
-                            None => {
-                                let raw = get_bytes(&ctx, &k.uri).await?;
-                                let v: [u8; 16] = raw.as_slice().try_into().map_err(|_| Error::Playlist("khóa AES sai độ dài".into()))?;
-                                cache.insert(k.uri.clone(), v);
-                                v
-                            }
-                        }
-                    };
-                    let iv = k.iv.unwrap_or_else(|| (seq as u128).to_be_bytes());
-                    data = Aes128CbcDec::new(&kb.into(), &iv.into())
-                        .decrypt_padded_vec_mut::<Pkcs7>(&data)
-                        .map_err(|_| Error::Playlist("giải mã AES thất bại".into()))?;
-                }
-                Ok::<_, Error>(data)
-            }
-        })
-        .buffered(ctx.connections.max(1));
-
+    let mut s = resp.bytes_stream();
     loop {
         let next = tokio::select! {
-            _ = ctx.cancel.cancelled() => return Ok(Outcome::Cancelled),
-            n = results.next() => n,
+            _ = ctx.cancel.cancelled() => return Ok(offset),
+            n = tokio::time::timeout(ctx.read_timeout, s.next()) => n.map_err(|_| Error::Timeout)?,
         };
-        let Some(data) = next else { break };
-        let data = data?;
-        write_at(&file, &data, offset)?;
-        offset += data.len() as u64;
-        done += 1;
-        shared.received.fetch_add(data.len() as u64, Ordering::Relaxed);
-        shared.written.store(offset, Ordering::Relaxed);
-        shared.done.store(done, Ordering::Relaxed);
+        let Some(chunk) = next else { break };
+        let chunk = chunk?;
+        ctx.global_limit.acquire(chunk.len()).await;
+        write_at(file, &chunk, offset)?;
+        offset += chunk.len() as u64;
+        shared.received.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+        shared.written.fetch_add(chunk.len() as u64, Ordering::Relaxed);
     }
-    file.sync_all()?;
+    Ok(offset)
+}
+
+/// Download all tracks; parts of a track are fetched in parallel and written in order.
+pub async fn run_tracks(ctx: Arc<HlsCtx>, tracks: Vec<Track>, shared: Arc<HlsShared>) -> Result<Outcome> {
+    shared.total.store(tracks.iter().map(|t| t.parts.len()).sum(), Ordering::Relaxed);
+    {
+        let mut st = shared.tracks.lock().unwrap();
+        st.resize(tracks.len(), (0, 0));
+    }
+    let keys: Arc<Mutex<HashMap<String, [u8; 16]>>> = Default::default();
+    for (ti, track) in tracks.iter().enumerate() {
+        let (mut done, mut offset) = shared.tracks.lock().unwrap()[ti];
+        let file = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(&track.path)?;
+        if done == 0 {
+            offset = 0;
+        }
+        if done >= track.parts.len() {
+            continue;
+        }
+        // Single unencrypted file (DASH BaseURL): stream it instead of buffering in memory.
+        if track.parts.len() == 1 && track.parts[0].key.is_none() && track.parts[0].range.is_none() {
+            let resume_at = std::fs::metadata(&track.path).map(|m| m.len()).unwrap_or(0);
+            let end = stream_whole(&ctx, &track.parts[0].url, &file, resume_at, &shared).await?;
+            shared.tracks.lock().unwrap()[ti] = (0, end);
+            if ctx.cancel.is_cancelled() {
+                return Ok(Outcome::Cancelled);
+            }
+            shared.tracks.lock().unwrap()[ti] = (1, end);
+            shared.done.fetch_add(1, Ordering::Relaxed);
+            continue;
+        }
+        file.set_len(offset)?;
+        let mut results = stream::iter(track.parts.clone().into_iter().skip(done))
+            .map(|part| {
+                let (ctx, keys) = (ctx.clone(), keys.clone());
+                async move {
+                    let mut data = get_bytes(&ctx, &part.url, part.range).await?;
+                    ctx.global_limit.acquire(data.len()).await;
+                    if let Some(k) = part.key {
+                        let kb = {
+                            let mut cache = keys.lock().await;
+                            match cache.get(&k.uri) {
+                                Some(v) => *v,
+                                None => {
+                                    let raw = get_bytes(&ctx, &k.uri, None).await?;
+                                    let v: [u8; 16] = raw.as_slice().try_into().map_err(|_| Error::Playlist("khóa AES sai độ dài".into()))?;
+                                    cache.insert(k.uri.clone(), v);
+                                    v
+                                }
+                            }
+                        };
+                        let iv = k.iv.unwrap_or_else(|| (part.seq as u128).to_be_bytes());
+                        data = Aes128CbcDec::new(&kb.into(), &iv.into())
+                            .decrypt_padded_vec_mut::<Pkcs7>(&data)
+                            .map_err(|_| Error::Playlist("giải mã AES thất bại".into()))?;
+                    }
+                    Ok::<_, Error>(data)
+                }
+            })
+            .buffered(ctx.connections.max(1));
+        loop {
+            let next = tokio::select! {
+                _ = ctx.cancel.cancelled() => return Ok(Outcome::Cancelled),
+                n = results.next() => n,
+            };
+            let Some(data) = next else { break };
+            let data = data?;
+            write_at(&file, &data, offset)?;
+            offset += data.len() as u64;
+            done += 1;
+            shared.tracks.lock().unwrap()[ti] = (done, offset);
+            shared.received.fetch_add(data.len() as u64, Ordering::Relaxed);
+            shared.written.fetch_add(data.len() as u64, Ordering::Relaxed);
+            shared.done.fetch_add(1, Ordering::Relaxed);
+        }
+        file.sync_all()?;
+    }
     Ok(Outcome::Completed)
 }
 
@@ -296,8 +380,24 @@ pub fn find_ffmpeg(configured: &str) -> Option<PathBuf> {
 
 /// Copy streams from the downloaded TS into an MP4 container.
 pub async fn remux(ffmpeg: &Path, input: &Path, output: &Path) -> Result<()> {
+    remux_many(ffmpeg, &[input], output).await
+}
+
+/// Mux one or more inputs (e.g. DASH video + audio) into `output` without re-encoding.
+pub async fn remux_many(ffmpeg: &Path, inputs: &[&Path], output: &Path) -> Result<()> {
     let mut cmd = tokio::process::Command::new(ffmpeg);
-    cmd.args(["-y", "-loglevel", "error", "-i"]).arg(input).args(["-c", "copy", "-bsf:a", "aac_adtstoasc"]).arg(output);
+    cmd.args(["-y", "-loglevel", "error"]);
+    for i in inputs {
+        cmd.arg("-i").arg(i);
+    }
+    for n in 0..inputs.len() {
+        cmd.args(["-map", &n.to_string()]);
+    }
+    cmd.args(["-c", "copy"]);
+    if inputs.len() == 1 {
+        cmd.args(["-bsf:a", "aac_adtstoasc"]);
+    }
+    cmd.arg(output);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     let out = cmd.output().await?;

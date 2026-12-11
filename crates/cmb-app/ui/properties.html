@@ -16,6 +16,13 @@
   <div class="row"><span class="lbl">Trang nguồn</span><span class="v grow" id="referer"></span></div>
   <div class="row"><span class="lbl">Địa chỉ (URL)</span><input id="url" type="text" class="grow" spellcheck="false"></div>
   <div class="row"><span class="lbl">Mô tả</span><input id="desc" type="text" class="grow"></div>
+  <fieldset id="ck"><legend>Kiểm tra mã băm</legend><div class="col">
+    <div class="row"><select id="algo"><option value="md5">MD5</option><option value="sha1">SHA-1</option><option value="sha256" selected>SHA-256</option></select>
+      <button id="calc">Tính</button><span id="ckBusy" class="muted"></span></div>
+    <div class="row"><span class="lbl">Kết quả</span><input id="hash" type="text" class="grow" readonly spellcheck="false"></div>
+    <div class="row"><span class="lbl">So sánh với</span><input id="expect" type="text" class="grow" spellcheck="false" placeholder="Dán mã băm từ trang tải để so sánh"></div>
+    <div id="match"></div>
+  </div></fieldset>
   <div class="buttons"><button id="ok" class="default">Đồng ý</button><button id="cancel">Hủy</button></div>
 </div>
 <script src="common.js"></script>
@@ -34,7 +41,26 @@
     $("#referer").textContent = t.referer || "—";
     $("#url").value = t.url;
     $("#desc").value = t.description || "";
+    $("#ck").disabled = t.status !== "completed";
+    if (ARGS.tab === "checksum") $("#expect").focus();
   })();
+  function compare() {
+    const a = $("#hash").value.trim().toLowerCase(), b = $("#expect").value.trim().toLowerCase();
+    $("#match").innerHTML = a && b ? (a === b ? '<b class="ok">✔ Khớp: tập tin nguyên vẹn</b>' : '<b class="err">✘ Không khớp: tập tin có thể bị hỏng hoặc bị thay đổi</b>') : "";
+  }
+  $("#expect").oninput = () => {
+    const v = $("#expect").value.trim();
+    const algo = { 32: "md5", 40: "sha1", 64: "sha256" }[v.length];
+    if (algo && algo !== $("#algo").value) { $("#algo").value = algo; $("#hash").value = ""; }
+    compare();
+  };
+  $("#calc").onclick = async () => {
+    $("#calc").disabled = true; $("#ckBusy").textContent = "Đang tính..."; $("#hash").value = "";
+    try { $("#hash").value = await invoke("checksum", { id, algo: $("#algo").value }); }
+    catch (e) { showError(e); }
+    $("#calc").disabled = false; $("#ckBusy").textContent = "";
+    compare();
+  };
   $("#cancel").onclick = closeSelf;
   $("#ok").onclick = async () => {
     await invoke("set_description", { id, description: $("#desc").value, url: $("#url").value });
