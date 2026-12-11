@@ -1,8 +1,33 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="96" height="96" alt="CMBCore Downloader logo">
+
 # CMBCore Downloader
+
+**Trình quản lý tải xuống mã nguồn mở cho Windows, viết bằng Rust.**
+
+Đa kết nối · Tải tiếp · Hàng đợi và lập lịch · Bắt video HLS/DASH · Tích hợp trình duyệt
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](#cài-extension)
+[![Rust](https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
+[![Languages](https://img.shields.io/badge/UI-13%20ng%C3%B4n%20ng%E1%BB%AF-2EA44F)](#)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-2EA44F)](CONTRIBUTING.md)
 
 [English](README.md) · **Tiếng Việt**
 
-Trình quản lý tải xuống mã nguồn mở cho Windows, viết bằng Rust: đa kết nối, tải tiếp, hàng đợi, lập lịch, bắt video HLS/DASH và tích hợp trình duyệt.
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-window-dark.png">
+  <img src="docs/images/main-window.png" width="860" alt="Cửa sổ chính CMBCore Downloader">
+</picture>
+
+</div>
+
+> [!NOTE]
+> Lấy cảm hứng từ cách dùng của **Internet Download Manager (IDM)**: bố cục quen thuộc, danh mục, hàng đợi và bắt tải từ trình duyệt, được viết lại từ đầu bằng Rust thành phần mềm miễn phí, mã nguồn mở. CMBCore Downloader là dự án độc lập, không liên kết và không được Tonec Inc. bảo trợ. "Internet Download Manager" và "IDM" là nhãn hiệu của chủ sở hữu tương ứng.
 
 - **Lõi tải**: đa kết nối với *dynamic segmentation*, tạm dừng / tải tiếp (kể cả sau khi tắt máy), tự thử lại, giới hạn tốc độ (chung và từng file, áp dụng ngay), tải video HLS (m3u8, AES-128) và ghép thành MP4 bằng ffmpeg nếu có.
 - **Làm mới liên kết hết hạn**: khi máy chủ từ chối link cũ (401/403/404/410, hoặc file đã thay đổi), app giữ nguyên phần đã tải, mở trang nguồn và chờ người dùng bấm tải lại. Extension bắt link và cookie mới, app ghép vào đúng file rồi tải tiếp.

@@ -1,5 +1,4 @@
 {
- "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch,<br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "โปรแกรมจัดการดาวน์โหลดโอเพนซอร์ส: หลายการเชื่อมต่อ ดาวน์โหลดต่อ คิว ตั้งเวลา<br>เชื่อมต่อเบราว์เซอร์ (native host <code>com.cmbcore.downloader</code>) ดาวน์โหลดวิดีโอ HLS",
  "Giới thiệu": "เกี่ยวกับ",
  "Phiên bản": "เวอร์ชัน",
  "Đóng": "ปิด",
@@ -437,5 +436,6 @@
  "Sản phẩm khác từ CMBCore": "ผลิตภัณฑ์อื่นจาก CMBCore",
  "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "จัดการการขายหลายช่องทาง Shopee, TikTok, Lazada",
  "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "กล่องข้อความรวม Facebook, Zalo, Instagram พร้อม AI ตอบลูกค้า",
- "Quản lý quảng cáo Facebook, TikTok bằng AI": "จัดการโฆษณา Facebook, TikTok ด้วย AI"
+ "Quản lý quảng cáo Facebook, TikTok bằng AI": "จัดการโฆษณา Facebook, TikTok ด้วย AI",
+ "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "โปรแกรมจัดการดาวน์โหลดโอเพนซอร์ส: หลายการเชื่อมต่อ ดาวน์โหลดต่อ คิว ตั้งเวลา <br>เชื่อมต่อเบราว์เซอร์ (native host <code>com.cmbcore.downloader</code>) ดาวน์โหลดวิดีโอ HLS"
 }
