@@ -106,11 +106,11 @@
   function statusLine(t) {
     switch (t.status) {
       case "connecting": return "Đang kết nối...";
-      case "downloading": return t.kind === "hls" ? `Đang nhận dữ liệu... (đoạn ${t.hlsDone || 0}/${t.hlsTotal || "?"})` : "Đang nhận dữ liệu...";
+      case "downloading": return t.kind === "hls" ? tr("Đang nhận dữ liệu... (đoạn {0}/{1})", t.hlsDone || 0, t.hlsTotal || "?") : "Đang nhận dữ liệu...";
       case "assembling": return "Đang ghép video...";
       case "paused": return "Đã tạm dừng";
       case "queued": return "Đang chờ";
-      case "error": return t.linkExpired ? "Liên kết đã hết hạn — cần làm mới địa chỉ tải" : `Lỗi: ${t.error || ""}`;
+      case "error": return t.linkExpired ? "Liên kết đã hết hạn — cần làm mới địa chỉ tải" : tr("Lỗi: {0}", trAny(t.error || ""));
       case "completed": return "Hoàn tất";
     }
     return t.status;
@@ -170,7 +170,7 @@
             return `<tr><td>${i + 1}</td><td>${fmtSize(s.pos - s.start)}</td><td>${info}</td></tr>`;
           })
       : task?.kind === "hls"
-      ? [`<tr><td>1</td><td>${fmtSize(task.downloaded || 0)}</td><td>${active ? `Đoạn ${task.hlsDone}/${task.hlsTotal}` : ""}</td></tr>`]
+      ? [`<tr><td>1</td><td>${fmtSize(task.downloaded || 0)}</td><td>${active ? tr("Đoạn {0}/{1}", task.hlsDone, task.hlsTotal) : ""}</td></tr>`]
       : [];
     $("#connRows").innerHTML = rows.join("");
   }
@@ -282,9 +282,9 @@ function drawChart() {
   g.strokeStyle = accent; g.lineWidth = 1.5; g.stroke();
   g.lineTo(w, h); g.lineTo(x0, h); g.closePath();
   g.globalAlpha = 0.18; g.fillStyle = accent; g.fill(); g.globalAlpha = 1;
-  $("#chartMax").textContent = `Cao nhất: ${fmtSpeed(Math.max(...speeds)) || "0"}`;
+  $("#chartMax").textContent = tr("Cao nhất: {0}", fmtSpeed(Math.max(...speeds)) || "0");
   const nz = speeds.filter((v) => v > 0);
-  $("#chartAvg").textContent = nz.length ? `Trung bình: ${fmtSpeed(nz.reduce((a, b) => a + b, 0) / nz.length)}` : "";
+  $("#chartAvg").textContent = nz.length ? tr("Trung bình: {0}", fmtSpeed(nz.reduce((a, b) => a + b, 0) / nz.length)) : "";
 }
 $$(".tab").forEach((t) => t.addEventListener("click", () => setTimeout(drawChart, 0)));
 </script>

@@ -31,4 +31,4 @@ arboard = { version = "3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
-windows-sys = { version = "0.59", features = ["Win32_Media_Audio", "Win32_Foundation"] }
+windows-sys = { version = "0.59", features = ["Win32_Media_Audio", "Win32_Foundation", "Win32_Globalization"] }

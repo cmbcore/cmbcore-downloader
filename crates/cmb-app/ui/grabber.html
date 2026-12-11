@@ -90,7 +90,7 @@
   }
   function counts(pages) {
     const chosen = files.filter((x) => x.visible && x.checked).length;
-    $("#stat").textContent = `${files.length} tập tin tìm thấy, ${chosen} được chọn${pages ? ` — đã quét ${pages} trang` : ""}${scanning ? " (đang quét...)" : ""}`;
+    $("#stat").textContent = tr("{0} tập tin tìm thấy, {1} được chọn", files.length, chosen) + (pages ? tr(" — đã quét {0} trang", pages) : "") + (scanning ? tr(" (đang quét...)") : "");
   }
   function log(t) { const l = $("#log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
   $("#rows").onchange = (e) => { if (e.target.dataset.i) { files[+e.target.dataset.i].checked = e.target.checked; counts(); } };
@@ -121,8 +121,8 @@
       } });
       const known = new Set(files.map((x) => x.url));
       res.forEach((f) => known.has(f.url) || files.push({ ...f, checked: true, visible: true }));
-      log(`Xong: ${res.length} tập tin.`);
-    } catch (e) { log(`Lỗi: ${e}`); }
+      log(tr("Xong: {0} tập tin.", res.length));
+    } catch (e) { log(tr("Lỗi: {0}", trAny(String(e)))); }
     scanning = false; show(4); render();
   }
   $("#next").onclick = () => {

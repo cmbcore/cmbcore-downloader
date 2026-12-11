@@ -67,7 +67,7 @@
   }
   function fillForm() {
     const x = q();
-    $("#qname").value = x.name;
+    $("#qname").value = x.id === "main" ? trAny(x.name) : x.name;
     $("#qname").disabled = x.id === "main";
     (x.scheduleEnabled ? $("#mSched") : $("#mManual")).checked = true;
     $("#start").value = x.startTime || "02:00";
@@ -134,7 +134,7 @@
   $("#down").onclick = async () => { await invoke("move_in_queue", { ids: [...selFiles], delta: 1 }); loadFiles(); };
   $("#rm").onclick = async () => { await invoke("set_queue", { ids: [...selFiles], queue: null }); selFiles.clear(); loadFiles(); };
   $("#newQ").onclick = async () => {
-    const name = prompt("Tên hàng đợi mới:", `Hàng đợi ${s.queues.length + 1}`);
+    const name = prompt(tr("Tên hàng đợi mới:"), tr("Hàng đợi {0}", s.queues.length + 1));
     if (!name) return;
     await save();
     cur = await invoke("create_queue", { name });
@@ -142,7 +142,7 @@
     renderQueues(); fillForm(); loadFiles();
   };
   $("#delQ").onclick = async () => {
-    if (cur === "main" || !confirm(`Xóa hàng đợi "${q().name}"? Các tập tin trong đó vẫn được giữ trong danh sách.`)) return;
+    if (cur === "main" || !confirm(tr("Xóa hàng đợi \"{0}\"? Các tập tin trong đó vẫn được giữ trong danh sách.", trAny(q().name)))) return;
     try { await invoke("delete_queue", { id: cur }); } catch (e) { return showError(e); }
     s = await invoke("get_settings"); cur = "main";
     renderQueues(); fillForm(); loadFiles();

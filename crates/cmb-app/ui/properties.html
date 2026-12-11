@@ -34,8 +34,8 @@
     if (!t) return closeSelf();
     $("#icon").innerHTML = fileIcon(t.category, t.status).replace('class="icon"', 'width="32" height="32"');
     $("#name").textContent = t.fileName;
-    $("#status").textContent = t.status === "error" ? `Lỗi: ${t.error || ""}` : statusText(t) || "Chưa tải";
-    $("#size").textContent = t.size ? `${fmtSize(t.size)} (${t.size.toLocaleString("vi-VN")} byte)` : "Không rõ";
+    $("#status").textContent = t.status === "error" ? tr("Lỗi: {0}", trAny(t.error || "")) : statusText(t) || "Chưa tải";
+    $("#size").textContent = t.size ? `${fmtSize(t.size)} (${tr("{0} byte", t.size.toLocaleString(LANG))})` : "Không rõ";
     $("#path").textContent = `${t.saveDir}\\${t.fileName}`;
     $("#added").textContent = fmtDate(t.addedAt);
     $("#referer").textContent = t.referer || "—";

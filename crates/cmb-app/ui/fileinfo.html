@@ -96,7 +96,7 @@
       }
     } catch (e) {
       $("#size").textContent = "";
-      $("#msg").textContent = `Không kiểm tra được: ${e}`;
+      $("#msg").textContent = tr("Không kiểm tra được: {0}", trAny(String(e)));
     }
   }
 
@@ -110,7 +110,7 @@
   $("#cancel").onclick = closeSelf;
 
   function askDuplicate(dup) {
-    $("#dupInfo").textContent = `${dup.fileName} — ${statusText(dup) || "chưa tải"}`;
+    $("#dupInfo").textContent = `${dup.fileName} — ${statusText(dup) || tr("chưa tải")}`;
     $("#dup").hidden = false;
     return new Promise((res) => {
       $("#dupOk").onclick = () => { $("#dup").hidden = true; res($("[name=dupA]:checked").value); };

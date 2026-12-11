@@ -52,7 +52,7 @@
     items.forEach((i) => (i.visible = !f.length || f.includes(i.ext)));
     $("#rows").innerHTML = items.map((i, n) => (i.visible ? `<tr><td><input type="checkbox" data-n="${n}" ${i.checked ? "checked" : ""}></td><td title="${esc(i.name)}">${fileIcon("General")}${esc(i.name)}</td><td>${esc(i.ext.toUpperCase())}</td><td title="${esc(i.url)}">${esc(i.url)}</td></tr>` : "")).join("");
     const chosen = items.filter((i) => i.visible && i.checked).length;
-    $("#count").textContent = `${chosen} / ${items.length} liên kết được chọn`;
+    $("#count").textContent = tr("{0} / {1} liên kết được chọn", chosen, items.length);
   }
   $("#rows").onchange = (e) => { if (e.target.dataset.n) { items[+e.target.dataset.n].checked = e.target.checked; render(); } };
   $("#filter").oninput = render;

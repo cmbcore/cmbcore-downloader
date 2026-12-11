@@ -177,25 +177,25 @@ function renderRows() {
 
 function updateRow(id) {
   const t = tasks.get(id);
-  const tr = $(`#rows tr[data-id="${id}"]`);
-  if (!t || !tr) return;
+  const row = $(`#rows tr[data-id="${id}"]`);
+  if (!t || !row) return;
   shownCols().forEach((c, i) => {
     const html = CELL[c.key](t);
-    if (tr.children[i] && tr.children[i].innerHTML !== html) tr.children[i].innerHTML = html;
+    if (row.children[i] && row.children[i].innerHTML !== html) row.children[i].innerHTML = html;
   });
 }
 
 function setSelection(ids) {
   selected.clear();
   ids.forEach((id) => selected.add(id));
-  $$("#rows tr").forEach((tr) => tr.classList.toggle("sel", selected.has(+tr.dataset.id)));
+  $$("#rows tr").forEach((row) => row.classList.toggle("sel", selected.has(+row.dataset.id)));
   updateToolbar();
 }
 
 $("#rows").addEventListener("mousedown", (e) => {
-  const tr = e.target.closest("tr");
-  if (!tr) return;
-  const id = +tr.dataset.id;
+  const row = e.target.closest("tr");
+  if (!row) return;
+  const id = +row.dataset.id;
   if (e.button === 2 && selected.has(id)) return; // keep multi-selection for context menu
   const ids = visibleIds();
   if (e.shiftKey && lastClicked != null) {
@@ -215,8 +215,8 @@ $("#listWrap").addEventListener("mousedown", (e) => {
   if (!e.target.closest("tr") && !e.target.closest("thead") && e.button === 0) setSelection([]);
 });
 $("#rows").addEventListener("dblclick", (e) => {
-  const tr = e.target.closest("tr");
-  if (tr) openItem(+tr.dataset.id);
+  const row = e.target.closest("tr");
+  if (row) openItem(+row.dataset.id);
 });
 $("#listWrap").addEventListener("contextmenu", (e) => {
   e.preventDefault();
@@ -248,7 +248,7 @@ function renderTree() {
   group("finished", "Đã hoàn tất", (t) => t.status === "completed", "#4caf50");
   h += node("queue", "Hàng đợi", count((t) => !!t.queue), 0, folderIcon("#9c6ade"), "▾");
   for (const q of settings.queues || []) {
-    h += node(`queue:${q.id}`, `${q.name}${runningQueues.has(q.id) ? " (đang chạy)" : ""}`, count((t) => t.queue === q.id), 1, folderIcon(runningQueues.has(q.id) ? "#43a047" : "#b39ddb"));
+    h += node(`queue:${q.id}`, `${trAny(q.name)}${runningQueues.has(q.id) ? tr(" (đang chạy)") : ""}`, count((t) => t.queue === q.id), 1, folderIcon(runningQueues.has(q.id) ? "#43a047" : "#b39ddb"));
   }
   $("#tree").innerHTML = h;
 }
@@ -336,10 +336,10 @@ function updateStatusbar() {
   const all = [...tasks.values()];
   const active = all.filter(isActive);
   const speed = active.reduce((a, t) => a + (t.speed || 0), 0);
-  $("#sbCount").textContent = `${all.length} tập tin, ${active.length} đang tải`;
-  $("#sbQueue").textContent = queueRunning() ? `Đang chạy: ${[...runningQueues].map(queueName).join(", ")}` : "";
-  $("#sbSpeed").textContent = speed > 0 ? `Tổng tốc độ: ${fmtSpeed(speed)}` : "";
-  $("#sbLimit").textContent = settings.speedLimitEnabled ? `Giới hạn tốc độ: ${settings.speedLimitKbps} KB/giây` : "";
+  $("#sbCount").textContent = tr("{0} tập tin, {1} đang tải", all.length, active.length);
+  $("#sbQueue").textContent = queueRunning() ? tr("Đang chạy: {0}", [...runningQueues].map((id) => trAny(queueName(id))).join(", ")) : "";
+  $("#sbSpeed").textContent = speed > 0 ? tr("Tổng tốc độ: {0}", fmtSpeed(speed)) : "";
+  $("#sbLimit").textContent = settings.speedLimitEnabled ? tr("Giới hạn tốc độ: {0} KB/giây", settings.speedLimitKbps) : "";
 }
 
 // ------------------------------------------------------------------ actions
@@ -383,8 +383,8 @@ async function doAction(act) {
       case "stop_all": return invoke("stop_all");
       case "delete": {
         if (!ids.length) return;
-        const names = sel.slice(0, 5).map((t) => `• ${esc(t.fileName)}`).join("<br>") + (sel.length > 5 ? `<br>... và ${sel.length - 5} tập tin khác` : "");
-        const r = await modal({ title: "Xác nhận xóa", text: `Bạn có chắc muốn xóa ${sel.length} tập tin khỏi danh sách?<br><br>${names}`, check: "Xóa luôn tập tin đã tải xong trên ổ đĩa" });
+        const names = sel.slice(0, 5).map((t) => `• ${esc(t.fileName)}`).join("<br>") + (sel.length > 5 ? "<br>" + tr("... và {0} tập tin khác", sel.length - 5) : "");
+        const r = await modal({ title: "Xác nhận xóa", text: `${tr("Bạn có chắc muốn xóa {0} tập tin khỏi danh sách?", sel.length)}<br><br>${names}`, check: "Xóa luôn tập tin đã tải xong trên ổ đĩa" });
         if (r.ok) invoke("remove", { ids, deleteFiles: r.checked });
         return;
       }
@@ -412,12 +412,12 @@ async function doAction(act) {
       }
       case "export": {
         const n = await invoke("export_list");
-        if (n != null) modal({ text: `Đã xuất ${n} liên kết.`, cancelText: "" });
+        if (n != null) modal({ text: tr("Đã xuất {0} liên kết.", n), cancelText: "" });
         return;
       }
       case "import": return invoke("import_list");
       case "redownload":
-        if (one && (await modal({ text: `Tải lại từ đầu “${esc(one.fileName)}”?` })).ok) invoke("redownload", { id: one.id });
+        if (one && (await modal({ text: tr("Tải lại từ đầu “{0}”?", esc(one.fileName)) })).ok) invoke("redownload", { id: one.id });
         return;
       case "open": if (one) await invoke("open_file", { id: one.id }); return;
       case "open_with": if (one) await invoke("open_with", { id: one.id }); return;
@@ -447,13 +447,13 @@ async function doAction(act) {
       case "open_log": return invoke("open_window", { kind: "log" });
       case "backup": {
         const p = await invoke("backup");
-        if (p) modal({ text: `Đã sao lưu vào:<br><b>${esc(p)}</b>`, cancelText: "" });
+        if (p) modal({ text: `${tr("Đã sao lưu vào:")}<br><b>${esc(p)}</b>`, cancelText: "" });
         return;
       }
       case "restore": {
         if (!(await modal({ text: "Khôi phục sẽ thay cài đặt hiện tại và thêm các tập tin chưa có vào danh sách. Tiếp tục?" })).ok) return;
         const n = await invoke("restore");
-        if (n != null) modal({ text: `Đã khôi phục cài đặt và thêm ${n} tập tin vào danh sách.`, cancelText: "" });
+        if (n != null) modal({ text: tr("Đã khôi phục cài đặt và thêm {0} tập tin vào danh sách.", n), cancelText: "" });
         return;
       }
       case "stats": return showStats();
@@ -475,7 +475,7 @@ function showStats() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const sum = (from) => {
     const l = all.filter((t) => t.completedAt >= from);
-    return `${l.length} tập tin — ${fmtSize(l.reduce((a, t) => a + (t.size || t.downloaded || 0), 0)) || "0 Byte"}`;
+    return tr("{0} tập tin — {1}", l.length, fmtSize(l.reduce((a, t) => a + (t.size || t.downloaded || 0), 0)) || tr("{0} Byte", 0));
   };
   const byCat = {};
   all.forEach((t) => (byCat[t.category] = (byCat[t.category] || 0) + (t.size || 0)));
