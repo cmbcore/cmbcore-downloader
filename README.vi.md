@@ -1,0 +1,67 @@
+# CMBCore Downloader
+
+[English](README.md) · **Tiếng Việt**
+
+Trình quản lý tải xuống mã nguồn mở cho Windows, viết bằng Rust: đa kết nối, tải tiếp, hàng đợi, lập lịch, bắt video HLS/DASH và tích hợp trình duyệt.
+
+- **Lõi tải**: đa kết nối với *dynamic segmentation*, tạm dừng / tải tiếp (kể cả sau khi tắt máy), tự thử lại, giới hạn tốc độ (chung và từng file, áp dụng ngay), tải video HLS (m3u8, AES-128) và ghép thành MP4 bằng ffmpeg nếu có.
+- **Làm mới liên kết hết hạn**: khi máy chủ từ chối link cũ (401/403/404/410, hoặc file đã thay đổi), app giữ nguyên phần đã tải, mở trang nguồn và chờ người dùng bấm tải lại. Extension bắt link và cookie mới, app ghép vào đúng file rồi tải tiếp.
+- **Giao diện**: thanh công cụ (Thêm URL, Tiếp tục, Dừng, Dừng tất cả, Xóa, Xóa hoàn tất, Tùy chọn, Lập lịch, Hàng đợi), cây danh mục, danh sách tải, menu chuột phải, hộp thoại Thông tin tập tin, cửa sổ tiến trình có thanh phân đoạn theo từng kết nối, hộp thoại Tải hoàn tất, Tải hàng loạt, Lập lịch, khay hệ thống, theo dõi clipboard, kéo thả liên kết.
+- **Giao thức**: HTTP/HTTPS, FTP (tải tiếp + đa kết nối), HLS, DASH (video + âm thanh, ghép bằng ffmpeg). Proxy hệ thống/HTTP/SOCKS5, đăng nhập theo trang.
+- **Hàng đợi & lập lịch**: nhiều hàng đợi, mỗi hàng đợi có lịch riêng (hằng ngày hoặc một lần), số file tải cùng lúc, sắp xếp thứ tự, việc làm khi xong (thoát/ngủ/tắt máy).
+- **Site Grabber**: quét trang theo độ sâu, giới hạn máy chủ/thư mục, lọc kiểu tập tin, chọn rồi tải hoặc đưa vào hàng đợi. Gọi từ menu chuột phải trên trang web.
+- **Tiện ích**: danh mục tự định nghĩa, hỏi khi tải trùng, kiểm tra dung lượng ổ đĩa, mã băm MD5/SHA, âm thanh, thông báo, tiến trình trên taskbar, quét virus sau khi tải, biểu đồ tốc độ, thống kê, nhật ký, sao lưu/khôi phục.
+- **Đa ngôn ngữ**: 13 ngôn ngữ (Việt, Anh, Trung giản thể/phồn thể, Nhật, Hàn, Tây Ban Nha, Pháp, Đức, Nga, Bồ Đào Nha (Brazil), Thái, Indonesia). Chọn trong Tùy chọn → Giao diện, đổi ngay cho mọi cửa sổ, menu và khay hệ thống. Extension dùng ngôn ngữ của trình duyệt.
+- **Dòng lệnh**: `cmb-app.exe /d URL [/p thư_mục] [/f tên] [/n] [/q] [/a] [/s]`.
+- **Tích hợp trình duyệt**: extension MV3 riêng, native messaging host `com.cmbcore.downloader`.
+
+Danh sách đầy đủ và trạng thái: `docs/FEATURES.md`.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `crates/cmb-core` | Engine tải, hàng đợi, lưu trạng thái (`%APPDATA%\CMBCore Downloader\tasks.json`) |
+| `crates/cmb-proto` | Định nghĩa message giữa extension, host và app |
+| `crates/cmb-ipc` | Named pipe `\\.\pipe\com.cmbcore.downloader` |
+| `crates/cmb-host` | `cmb-host.exe`: native messaging host |
+| `crates/cmb-app` | `cmb-app.exe`: ứng dụng Tauri v2 (UI trong `ui/`) |
+| `browser-ext` | Extension Chrome/Edge |
+| `keys` | Khóa riêng để đóng gói extension, **không commit** |
+
+## Build (Windows)
+
+Yêu cầu: Rust stable, Visual Studio Build Tools 2022 (C++), WebView2 (có sẵn trên Windows 10/11).
+
+```powershell
+. .\scripts\env.ps1          # tùy chọn: nạp môi trường MSVC nếu link.exe của Git Bash che mất link.exe của MSVC
+cargo test                   # chạy test
+cargo build -p cmb-app -p cmb-host
+.\target\debug\cmb-app.exe   # app tự đăng ký native host khi chạy
+```
+
+Bản phát hành: `powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1`. Script tạo thư mục `dist\CMBCoreDownloader`, sau đó chạy `install.ps1` trong thư mục đó để cài cho người dùng hiện tại.
+
+## Cài extension
+
+1. Mở `chrome://extensions` (hoặc `edge://extensions`), bật **Developer mode**.
+2. **Load unpacked**, chọn thư mục `browser-ext` (đã cài thì nằm trong `%LOCALAPPDATA%\Programs\CMBCore Downloader\browser-ext`).
+3. ID extension phải là `cknpjfnfjooiipobncamjnfhcpkgfpgk`. Biểu tượng không có dấu `!` nghĩa là đã kết nối được với app.
+
+Giữ **Alt** khi bấm liên kết để trình duyệt tự tải. Tải video: rê chuột lên video, bấm **Tải video này**, hoặc dùng popup của extension.
+
+## Ghi chú
+- Video có DRM (Widevine/PlayReady, SAMPLE-AES) không tải được (cố ý). Luồng trực tiếp (live) chưa hỗ trợ.
+- Để có file MP4 từ HLS (và bắt buộc với DASH), đặt `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn. Nếu không có ffmpeg, video được lưu dạng `.ts`.
+- Thêm/sửa bản dịch: khóa là chuỗi tiếng Việt gốc, bản dịch nằm ở `crates/cmb-app/ui/locales/<mã>.json` (giữ nguyên `{0}`, `{1}` và thẻ HTML; test `every_locale_parses_and_keeps_placeholders` kiểm tra). Chuỗi của extension ở `browser-ext/_locales/<mã>/messages.json`.
+- Sau khi cập nhật code extension, bấm **Reload** extension trong `chrome://extensions`.
+
+## Sản phẩm khác từ CMBCore
+
+- **[CMBcore Seller](https://app.cmbcore.com)**: phần mềm quản lý bán hàng đa sàn Shopee, TikTok, Lazada. *Bán nhiều sàn, quản một nơi.*
+- **[CMBcore Chat](https://chat.cmbcore.com)**: hộp thư chung Facebook, Instagram, Zalo, Telegram, WhatsApp, email; AI trả lời khách và tạo đơn ngay trong hộp thư.
+- **[CMB Marketing](https://ads.cmbcore.com)**: quản lý quảng cáo Facebook Ads và TikTok Ads trên một màn hình, báo cáo hằng ngày, AI đề xuất tắt hoặc tăng ngân sách chiến dịch.
+
+## Giấy phép
+
+[MIT](LICENSE) © 2026 CMBCore

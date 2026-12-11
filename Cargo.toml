@@ -11,6 +11,9 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/cmbcore/cmbcore-downloader"
+homepage = "https://github.com/cmbcore/cmbcore-downloader"
 
 [workspace.dependencies]
 cmb-proto = { path = "crates/cmb-proto" }

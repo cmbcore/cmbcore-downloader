@@ -225,7 +225,7 @@ pub fn open_about(app: &AppHandle) {
         label: "about".into(),
         page: "about.html",
         title: "Giới thiệu CMBCore Downloader".into(),
-        size: (440.0, 300.0),
+        size: (460.0, 470.0),
         resizable: false,
         args: json!({ "version": env!("CARGO_PKG_VERSION") }),
     });

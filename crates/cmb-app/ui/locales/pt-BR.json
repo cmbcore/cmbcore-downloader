@@ -431,5 +431,11 @@
  "{0} byte": "{0} bytes",
  "{0} Byte": "{0} bytes",
  "chưa tải": "não baixado",
- "(đang chạy)": "(em execução)"
+ "(đang chạy)": "(em execução)",
+ "Mã nguồn trên GitHub": "Código-fonte no GitHub",
+ "Giấy phép MIT": "Licença MIT",
+ "Sản phẩm khác từ CMBCore": "Mais da CMBCore",
+ "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "Gestão de vendas multicanal para Shopee, TikTok e Lazada",
+ "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "Caixa de entrada compartilhada do Facebook, Zalo e Instagram com respostas por IA",
+ "Quản lý quảng cáo Facebook, TikTok bằng AI": "Gestão de anúncios do Facebook e TikTok com IA"
 }

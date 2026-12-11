@@ -431,5 +431,11 @@
  "{0} byte": "{0} ไบต์",
  "{0} Byte": "{0} ไบต์",
  "chưa tải": "ยังไม่ได้ดาวน์โหลด",
- "(đang chạy)": "(กำลังทำงาน)"
+ "(đang chạy)": "(กำลังทำงาน)",
+ "Mã nguồn trên GitHub": "ซอร์สโค้ดบน GitHub",
+ "Giấy phép MIT": "สัญญาอนุญาต MIT",
+ "Sản phẩm khác từ CMBCore": "ผลิตภัณฑ์อื่นจาก CMBCore",
+ "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "จัดการการขายหลายช่องทาง Shopee, TikTok, Lazada",
+ "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "กล่องข้อความรวม Facebook, Zalo, Instagram พร้อม AI ตอบลูกค้า",
+ "Quản lý quảng cáo Facebook, TikTok bằng AI": "จัดการโฆษณา Facebook, TikTok ด้วย AI"
 }

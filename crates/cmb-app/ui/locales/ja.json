@@ -431,5 +431,11 @@
  "{0} byte": "{0} バイト",
  "{0} Byte": "{0} バイト",
  "chưa tải": "未ダウンロード",
- "(đang chạy)": "（実行中）"
+ "(đang chạy)": "（実行中）",
+ "Mã nguồn trên GitHub": "GitHub のソースコード",
+ "Giấy phép MIT": "MIT ライセンス",
+ "Sản phẩm khác từ CMBCore": "CMBCore のその他の製品",
+ "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "Shopee・TikTok・Lazada のマルチチャネル販売管理",
+ "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "Facebook・Zalo・Instagram の共有受信箱と AI 自動返信",
+ "Quản lý quảng cáo Facebook, TikTok bằng AI": "AI による Facebook・TikTok 広告管理"
 }

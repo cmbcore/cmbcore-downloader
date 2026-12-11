@@ -3,4 +3,3 @@
 *.cmbdl
 .playwright-mcp
 /dist
-/extension

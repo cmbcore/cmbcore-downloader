@@ -431,5 +431,11 @@
  "{0} byte": "{0}바이트",
  "{0} Byte": "{0}바이트",
  "chưa tải": "다운로드 안 됨",
- "(đang chạy)": "(실행 중)"
+ "(đang chạy)": "(실행 중)",
+ "Mã nguồn trên GitHub": "GitHub 소스 코드",
+ "Giấy phép MIT": "MIT 라이선스",
+ "Sản phẩm khác từ CMBCore": "CMBCore의 다른 제품",
+ "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "Shopee, TikTok, Lazada 멀티채널 판매 관리",
+ "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "AI 답변을 갖춘 Facebook, Zalo, Instagram 통합 받은편지함",
+ "Quản lý quảng cáo Facebook, TikTok bằng AI": "AI로 Facebook, TikTok 광고 관리"
 }

@@ -12,4 +12,5 @@ Copy-Item "$root\target\release\cmb-app.exe", "$root\target\release\cmb-host.exe
 Copy-Item -Recurse "$root\browser-ext" "$out\browser-ext"
 Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1" $out
 Copy-Item "$root\README.md" "$out\README.md"
+Copy-Item "$root\README.vi.md", "$root\LICENSE" $out
 Write-Output "Đã tạo: $out"
