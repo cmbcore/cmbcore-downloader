@@ -7,4 +7,4 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetF
     Remove-Item (Join-Path $dir 'CMBCore Downloader.lnk') -ErrorAction SilentlyContinue
 }
 Remove-Item -Recurse -Force $dest -ErrorAction SilentlyContinue
-Write-Output "Đã gỡ CMBCore Downloader. Dữ liệu danh sách tải vẫn ở $env:APPDATA\CMBCore Downloader"
+Write-Output "CMBCore Downloader was removed. Your download list is kept in $env:APPDATA\CMBCore Downloader"

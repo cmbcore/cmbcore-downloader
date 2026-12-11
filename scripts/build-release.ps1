@@ -10,7 +10,7 @@ if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item "$root\target\release\cmb-app.exe", "$root\target\release\cmb-host.exe" $out
 Copy-Item -Recurse "$root\browser-ext" "$out\browser-ext"
-Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1" $out
+Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\install.cmd", "$PSScriptRoot\uninstall.cmd" $out
 Copy-Item "$root\README.md" "$out\README.md"
 Copy-Item "$root\README.vi.md", "$root\LICENSE" $out
-Write-Output "Đã tạo: $out"
+Write-Output "Created: $out"
