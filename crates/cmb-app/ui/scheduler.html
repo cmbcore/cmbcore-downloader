@@ -2,7 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8"><title>Lập lịch</title><link rel="stylesheet" href="common.css">
 <style>
   .wrap { display: flex; gap: 8px; flex: 1; min-height: 0; }
-  .side { width: 170px; display: flex; flex-direction: column; gap: 6px; }
+  .side { width: 180px; display: flex; flex-direction: column; gap: 6px; }
   #queues { flex: 1; background: var(--input); border: 1px solid var(--border); overflow: auto; }
   #queues div { padding: 3px 6px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   #queues div.sel { background: var(--sel); color: var(--sel-text); }
@@ -62,7 +62,7 @@
   const q = () => s.queues.find((x) => x.id === cur) || s.queues[0];
 
   function renderQueues() {
-    $("#queues").innerHTML = s.queues.map((x) => `<div data-id="${esc(x.id)}" class="${x.id === cur ? "sel" : ""}">${folderIcon("#9c6ade")}${esc(x.name)}${running.includes(x.id) ? '<span class="run">▶ đang chạy</span>' : ""}</div>`).join("");
+    $("#queues").innerHTML = s.queues.map((x) => `<div data-id="${esc(x.id)}" class="${x.id === cur ? "sel" : ""}">${folderIcon("#9c6ade")}${esc(x.name)}${running.includes(x.id) ? '<span class="run" title="Đang chạy">▶</span>' : ""}</div>`).join("");
     $("#delQ").disabled = cur === "main";
   }
   function fillForm() {

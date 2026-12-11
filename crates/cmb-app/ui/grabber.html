@@ -63,7 +63,8 @@
     ["Nén", "zip rar 7z gz tar bz2 xz"], ["Tài liệu", "pdf doc docx xls xlsx ppt pptx txt epub"], ["Nhạc", "mp3 flac wav m4a aac ogg"],
     ["Video", "mp4 mkv avi mov webm wmv flv"], ["Chương trình", "exe msi apk dmg iso"], ["Hình ảnh", "jpg jpeg png gif webp"],
   ];
-  let step = 1, files = [], scanning = false;
+  let step = 1, files = [], scanning = false, cats = [];
+  const catOf = (ext) => (cats.find((c) => c.exts.some((p) => (p.endsWith("*") ? ext.startsWith(p.slice(0, -1)) : p === ext))) || {}).name || "General";
   $("#presets").innerHTML = PRESETS.map(([n, e], i) => `<label><input type="checkbox" data-i="${i}"> ${n}</label>`).join("");
   $("#presets").onchange = () => {
     const set = new Set();
@@ -84,7 +85,7 @@
   function render() {
     const f = $("#filter").value.trim().toLowerCase();
     files.forEach((x) => (x.visible = !f || x.name.toLowerCase().includes(f) || x.ext === f));
-    $("#rows").innerHTML = files.map((x, i) => (x.visible ? `<tr><td><input type="checkbox" data-i="${i}" ${x.checked ? "checked" : ""}></td><td title="${esc(x.url)}">${fileIcon("General")}${esc(x.name)}</td><td>${esc(x.ext.toUpperCase())}</td><td title="${esc(x.referer)}">${esc(x.referer)}</td></tr>` : "")).join("");
+    $("#rows").innerHTML = files.map((x, i) => (x.visible ? `<tr><td><input type="checkbox" data-i="${i}" ${x.checked ? "checked" : ""}></td><td title="${esc(x.url)}">${fileIcon(catOf(x.ext))}${esc(x.name)}</td><td>${esc(x.ext.toUpperCase())}</td><td title="${esc(x.referer)}">${esc(x.referer)}</td></tr>` : "")).join("");
     counts();
   }
   function counts(pages) {
@@ -152,6 +153,7 @@
   });
   (async () => {
     const s = await applyTheme();
+    cats = s.categories || [];
     $("#qsel").innerHTML = s.queues.map((q) => `<option value="${esc(q.id)}">${esc(q.name)}</option>`).join("");
     if (ARGS.url) $("#url").value = ARGS.url;
     if (ARGS.cookies) $("#cookies").value = ARGS.cookies;

@@ -5,7 +5,14 @@ Trình quản lý tải xuống mã nguồn mở cho Windows, viết bằng Rust
 - **Lõi tải**: đa kết nối với *dynamic segmentation*, tạm dừng / tải tiếp (kể cả sau khi tắt máy), tự thử lại, giới hạn tốc độ (chung và từng file, áp dụng ngay), tải video HLS (m3u8, AES-128) và ghép thành MP4 bằng ffmpeg nếu có.
 - **Làm mới liên kết hết hạn**: khi máy chủ từ chối link cũ (401/403/404/410, hoặc file đã thay đổi), app giữ nguyên phần đã tải, mở trang nguồn và chờ người dùng bấm tải lại. Extension bắt link và cookie mới, app ghép vào đúng file rồi tải tiếp.
 - **Giao diện**: thanh công cụ (Thêm URL, Tiếp tục, Dừng, Dừng tất cả, Xóa, Xóa hoàn tất, Tùy chọn, Lập lịch, Hàng đợi), cây danh mục, danh sách tải, menu chuột phải, hộp thoại Thông tin tập tin, cửa sổ tiến trình có thanh phân đoạn theo từng kết nối, hộp thoại Tải hoàn tất, Tải hàng loạt, Lập lịch, khay hệ thống, theo dõi clipboard, kéo thả liên kết.
+- **Giao thức**: HTTP/HTTPS, FTP (tải tiếp + đa kết nối), HLS, DASH (video + âm thanh, ghép bằng ffmpeg). Proxy hệ thống/HTTP/SOCKS5, đăng nhập theo trang.
+- **Hàng đợi & lập lịch**: nhiều hàng đợi, mỗi hàng đợi có lịch riêng (hằng ngày hoặc một lần), số file tải cùng lúc, sắp xếp thứ tự, việc làm khi xong (thoát/ngủ/tắt máy).
+- **Site Grabber**: quét trang theo độ sâu, giới hạn máy chủ/thư mục, lọc kiểu tập tin, chọn rồi tải hoặc đưa vào hàng đợi. Gọi từ menu chuột phải trên trang web.
+- **Tiện ích**: danh mục tự định nghĩa, hỏi khi tải trùng, kiểm tra dung lượng ổ đĩa, mã băm MD5/SHA, âm thanh, thông báo, tiến trình trên taskbar, quét virus sau khi tải, biểu đồ tốc độ, thống kê, nhật ký, sao lưu/khôi phục.
+- **Dòng lệnh**: `cmb-app.exe /d URL [/p thư_mục] [/f tên] [/n] [/q] [/a] [/s]`.
 - **Tích hợp trình duyệt**: extension MV3 riêng, native messaging host `com.cmbcore.downloader`.
+
+Danh sách đầy đủ và trạng thái: `docs/FEATURES.md`.
 
 ## Cấu trúc
 
@@ -41,6 +48,6 @@ Bản phát hành: `powershell -ExecutionPolicy Bypass -File scripts\build-relea
 Giữ **Alt** khi bấm liên kết để trình duyệt tự tải. Tải video: rê chuột lên video, bấm **Tải video này**, hoặc dùng popup của extension.
 
 ## Ghi chú
-- Video có DRM (Widevine/PlayReady, SAMPLE-AES) và luồng DASH chưa được hỗ trợ.
-- Để có file MP4 từ HLS, đặt `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn. Nếu không có ffmpeg, video được lưu dạng `.ts`.
-- Site Grabber và FTP thuộc giai đoạn sau (xem `docs/PLAN.md`).
+- Video có DRM (Widevine/PlayReady, SAMPLE-AES) không tải được (cố ý). Luồng trực tiếp (live) chưa hỗ trợ.
+- Để có file MP4 từ HLS (và bắt buộc với DASH), đặt `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn. Nếu không có ffmpeg, video được lưu dạng `.ts`.
+- Sau khi cập nhật code extension, bấm **Reload** extension trong `chrome://extensions`.

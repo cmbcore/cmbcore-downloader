@@ -153,7 +153,7 @@ pub fn open_options(app: &AppHandle, tab: Option<&str>) {
         label: "options".into(),
         page: "options.html",
         title: "Tùy chọn CMBCore Downloader".into(),
-        size: (620.0, 500.0),
+        size: (760.0, 520.0),
         resizable: false,
         args: json!({ "tab": tab }),
     });
