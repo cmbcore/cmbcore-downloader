@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Lập lịch</title><link rel="stylesheet" href="common.css">
+<style>
+  .lbl { width: 150px; }
+  .days label { margin-right: 8px; }
+  #qlist { height: 150px; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <fieldset><legend>Hàng đợi chính</legend><div class="col">
+    <label><input type="checkbox" id="enabled"> Bắt đầu tải lúc <input type="time" id="start" style="margin-left:6px"></label>
+    <div class="days" id="days"></div>
+    <label><input type="checkbox" id="stopOn"> Dừng tải lúc <input type="time" id="stop" style="margin-left:6px"></label>
+    <div class="row"><span class="lbl">Số tập tin tải cùng lúc</span><input type="number" id="maxc" min="1" max="32" style="width:70px"></div>
+    <div class="row"><span class="lbl">Khi hàng đợi tải xong</span><select id="done">
+      <option value="none">Không làm gì</option><option value="exit">Thoát CMBCore Downloader</option>
+      <option value="sleep">Chuyển máy sang chế độ ngủ</option><option value="hibernate">Ngủ đông</option><option value="shutdown">Tắt máy</option></select></div>
+  </div></fieldset>
+  <div>Tập tin trong hàng đợi:</div>
+  <div class="list" id="qlist"><table class="grid"><tbody id="qrows"></tbody></table></div>
+  <div class="buttons">
+    <button id="startNow">Bắt đầu ngay</button><button id="stopNow">Dừng</button>
+    <span class="grow"></span>
+    <button id="apply" class="default">Áp dụng</button><button id="close">Đóng</button>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+  const DAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  let s;
+  async function loadQueue() {
+    const list = (await invoke("list_tasks")).filter((t) => t.queue);
+    $("#qrows").innerHTML = list.length ? list.map((t) => `<tr><td>${fileIcon(t.category, t.status)}${esc(t.fileName)}</td><td style="width:90px">${t.size ? fmtSize(t.size) : ""}</td><td style="width:90px">${esc(statusText(t))}</td></tr>`).join("")
+      : `<tr><td class="muted">Hàng đợi trống. Chọn tập tin trong danh sách → chuột phải → Thêm vào hàng đợi.</td></tr>`;
+  }
+  (async () => {
+    s = await applyTheme();
+    $("#enabled").checked = s.schedulerEnabled;
+    $("#start").value = s.schedulerStart || "02:00";
+    $("#stopOn").checked = !!s.schedulerStop;
+    $("#stop").value = s.schedulerStop || "06:00";
+    $("#maxc").value = s.maxConcurrent;
+    $("#done").value = s.onQueueDone || "none";
+    $("#days").innerHTML = DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${s.schedulerDays.includes(i) ? "checked" : ""}> ${d}</label>`).join("");
+    loadQueue();
+  })();
+  listen("dl", (ev) => { if (["added", "removed", "updated"].includes(ev.type)) loadQueue(); });
+  async function apply() {
+    s = await invoke("get_settings");
+    Object.assign(s, {
+      schedulerEnabled: $("#enabled").checked, schedulerStart: $("#start").value || "02:00",
+      schedulerStop: $("#stopOn").checked ? $("#stop").value : "",
+      schedulerDays: $$("#days input:checked").map((i) => +i.value),
+      maxConcurrent: Math.max(1, +$("#maxc").value || 1), onQueueDone: $("#done").value,
+    });
+    await invoke("save_settings", { settings: s });
+  }
+  $("#apply").onclick = async () => { await apply(); closeSelf(); };
+  $("#close").onclick = closeSelf;
+  $("#startNow").onclick = async () => { await apply(); invoke("start_queue"); };
+  $("#stopNow").onclick = () => invoke("stop_queue");
+</script>
+</body></html>

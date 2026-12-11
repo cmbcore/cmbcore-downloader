@@ -179,3 +179,58 @@ async fn queue_runs_and_finishes() {
     .unwrap();
     for t in m.tasks() { assert_eq!(t.status, Status::Completed, "{:?}", t.error); }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn expired_link_is_refreshed_and_resumed() {
+    let data = data();
+    let base = server(data.clone()).await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = Manager::with_dir(tokio::runtime::Handle::current(), tmp.path().join("cfg"));
+    let mut rx = m.subscribe();
+    let id = add(&m, format!("{base}/slow.bin"), tmp.path());
+    wait_for(&mut rx, id, &[Status::Downloading], 10).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    m.stop(id);
+    wait_for(&mut rx, id, &[Status::Paused], 10).await;
+    let partial = m.task(id).unwrap().progress_bytes();
+    assert!(partial > 0);
+
+    // The signed link dies: resuming must ask for a new address instead of restarting.
+    m.refresh_url(id, format!("{base}/gone/slow.bin"));
+    m.start(id);
+    let referer = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(cmb_core::Event::LinkExpired { id: eid, referer }) = rx.recv().await {
+                if eid == id { return referer; }
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(referer.is_none());
+    let t = m.task(id).unwrap();
+    assert!(t.link_expired && t.status == Status::Error);
+    assert_eq!(t.progress_bytes(), partial, "progress must be kept");
+
+    // A download of some other file must not be taken.
+    m.begin_refresh(id);
+    let other = cmb_core::FreshLink { url: format!("{base}/file.bin"), file_name: Some("other.zip".into()), size: Some(1), ..Default::default() };
+    assert!(m.apply_refresh(&other).is_none());
+
+    // The user clicks the download again in the browser: new URL + cookies.
+    let fresh = cmb_core::FreshLink {
+        url: format!("{base}/slow.bin"),
+        file_name: Some("slow.bin".into()),
+        size: Some(data.len() as u64),
+        cookies: Some("session=new".into()),
+        ..Default::default()
+    };
+    let t = m.apply_refresh(&fresh).expect("should match the waiting download");
+    assert_eq!(t.cookies.as_deref(), Some("session=new"));
+    assert!(m.refresh_target().is_none());
+    assert_eq!(wait_for(&mut rx, id, &[Status::Completed, Status::Error], 60).await, Status::Completed);
+    let t = m.task(id).unwrap();
+    let got = std::fs::read(t.final_path()).unwrap();
+    let diff = got.iter().zip(data.iter()).position(|(a, b)| a != b);
+    assert!(got.len() == data.len() && diff.is_none(), "len {} vs {}, first diff {:?}, segs {:?}", got.len(), data.len(), diff, t.segments);
+}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Tùy chọn</title><link rel="stylesheet" href="common.css">
+<style>
+  .page .col { gap: 8px; }
+  .lbl { width: 170px; }
+  textarea { width: 100%; height: 90px; resize: none; }
+  .themes { display: flex; gap: 10px; flex-wrap: wrap; }
+  .theme { width: 96px; border: 2px solid var(--border-soft); padding: 4px; text-align: center; border-radius: 3px; }
+  .theme.sel { border-color: var(--accent); }
+  .theme .sw { height: 36px; border: 1px solid #0003; margin-bottom: 4px; }
+  code { user-select: text; -webkit-user-select: text; }
+  #hostState { font-weight: 600; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="tabs">
+    <div class="tab active" data-page="general">Chung</div>
+    <div class="tab" data-page="integration">Tích hợp trình duyệt</div>
+    <div class="tab" data-page="filetypes">Kiểu tập tin</div>
+    <div class="tab" data-page="connection">Kết nối</div>
+    <div class="tab" data-page="saveto">Lưu vào</div>
+    <div class="tab" data-page="downloads">Tải về</div>
+    <div class="tab" data-page="look">Giao diện</div>
+  </div>
+
+  <div class="page active" id="general"><div class="col">
+    <label><input type="checkbox" data-k="startWithWindows"> Khởi động cùng Windows</label>
+    <label><input type="checkbox" data-k="minimizeToTray"> Đóng cửa sổ chính thì thu nhỏ xuống khay hệ thống</label>
+    <label><input type="checkbox" data-k="clipboardMonitor"> Theo dõi clipboard: hỏi tải khi sao chép liên kết có kiểu tập tin được bắt</label>
+    <label><input type="checkbox" data-k="showVideoButton"> Hiện nút “Tải video này” trên trang web</label>
+    <div class="row"><span class="lbl">Đường dẫn ffmpeg (tùy chọn)</span><input type="text" data-k="ffmpegPath" class="grow" placeholder="Để trống: tự tìm ffmpeg.exe cạnh ứng dụng hoặc trong PATH"></div>
+  </div></div>
+
+  <div class="page" id="integration"><div class="col">
+    <label><input type="checkbox" data-k="captureEnabled"> Tự động bắt tải xuống từ trình duyệt</label>
+    <fieldset><legend>Native messaging host</legend><div class="col">
+      <div>Tên host: <code id="hostName"></code> — <span id="hostState"></span></div>
+      <div>ID extension: <code id="extId"></code></div>
+      <div class="row"><button id="regHost">Đăng ký lại</button><button id="openExt">Mở thư mục extension</button></div>
+      <div class="muted">Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).</div>
+    </div></fieldset>
+    <div class="row"><span class="lbl">Không bắt tập tin nhỏ hơn</span><input type="number" data-k="minCaptureKb" min="0" style="width:90px"> KB</div>
+    <div>Không bắt tải trên các trang (mỗi dòng một tên miền):</div>
+    <textarea data-k="blacklist" spellcheck="false"></textarea>
+  </div></div>
+
+  <div class="page" id="filetypes"><div class="col">
+    <div>Tự động bắt tải các kiểu tập tin sau (cách nhau bằng dấu cách; dùng * cho phần mở rộng, ví dụ R0*):</div>
+    <textarea data-k="captureExts" spellcheck="false" style="height:150px"></textarea>
+    <div><button id="defaultExts">Mặc định</button></div>
+  </div></div>
+
+  <div class="page" id="connection"><div class="col">
+    <div class="row"><span class="lbl">Số kết nối tối đa mỗi tập tin</span><select data-k="connections" data-num>
+      <option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>24</option><option>32</option></select></div>
+    <div class="row"><span class="lbl">Số tập tin tải cùng lúc (hàng đợi)</span><input type="number" data-k="maxConcurrent" min="1" max="32" style="width:70px"></div>
+    <div class="row"><span class="lbl">Số lần thử lại khi lỗi</span><input type="number" data-k="maxRetries" min="0" max="999" style="width:70px"></div>
+    <div class="row"><span class="lbl">Thời gian chờ kết nối (giây)</span><input type="number" data-k="timeoutSecs" min="5" max="600" style="width:70px"></div>
+    <fieldset><legend>Giới hạn tốc độ chung</legend><div class="col">
+      <label><input type="checkbox" data-k="speedLimitEnabled"> Bật giới hạn tốc độ</label>
+      <div class="row"><span class="lbl">Tốc độ tối đa</span><input type="number" data-k="speedLimitKbps" min="1" style="width:90px"> KB/giây</div>
+    </div></fieldset>
+    <div class="row"><span class="lbl">User-Agent mặc định</span><input type="text" data-k="userAgent" class="grow"></div>
+  </div></div>
+
+  <div class="page" id="saveto"><div class="col">
+    <div class="row"><span class="lbl">Thư mục tải mặc định</span><input type="text" data-k="downloadDir" class="grow"><button id="browseDir" style="min-width:30px">...</button></div>
+    <label><input type="checkbox" data-k="useCategoryDirs"> Lưu theo thư mục danh mục (Compressed, Documents, Music, Programs, Video)</label>
+    <div class="muted">Đường dẫn đã nhớ cho từng danh mục:</div>
+    <div id="catDirs" class="list" style="height:150px"></div>
+    <div><button id="clearCatDirs">Xóa đường dẫn đã nhớ</button></div>
+  </div></div>
+
+  <div class="page" id="downloads"><div class="col">
+    <label><input type="checkbox" data-k="showStartDialog"> Hiện hộp thoại “Thông tin tập tin” trước khi tải</label>
+    <label><input type="checkbox" data-k="showProgressDialog"> Hiện hộp thoại tiến trình khi bắt đầu tải</label>
+    <label><input type="checkbox" data-k="showCompleteDialog"> Hiện hộp thoại khi tải xong</label>
+  </div></div>
+
+  <div class="page" id="look"><div class="col">
+    <div>Chọn màu giao diện (thao tác và bố cục giữ nguyên):</div>
+    <div class="themes" id="themes"></div>
+  </div></div>
+
+  <div class="buttons"><button id="ok" class="default">Đồng ý</button><button id="cancel">Hủy</button></div>
+</div>
+<script src="common.js"></script>
+<script>
+  let s = null;
+  const DEFAULT_EXTS = "3GP 7Z AAC ACE AIF APK ARJ ASF AVI BIN BZ2 EXE GZ GZIP IMG ISO LZH M4A M4V MKV MOV MP3 MP4 MPA MPE MPEG MPG MSI MSU OGG OGV PDF PLJ PPS PPT QT R0* R1* RA RAR RM RMVB SEA SIT SITX TAR TIF TIFF WAV WEBM WMA WMV XZ Z ZIP";
+  const THEMES = [["classic", "Cổ điển", "linear-gradient(#fdfdfd,#e3ecf7)", "#3399ff"], ["light", "Sáng", "#fff", "#cce8ff"], ["dark", "Tối", "#2b2d31", "#0a64c2"], ["ocean", "Xanh biển", "linear-gradient(#f2f9ff,#b9dcfa)", "#1565c0"], ["green", "Xanh lá", "linear-gradient(#f7fcf2,#cfe8b8)", "#2e7d32"]];
+
+  function showTab(name) {
+    $$(".tab").forEach((x) => x.classList.toggle("active", x.dataset.page === name));
+    $$(".page").forEach((p) => p.classList.toggle("active", p.id === name));
+  }
+  $$(".tab").forEach((t) => (t.onclick = () => showTab(t.dataset.page)));
+
+  function fill() {
+    $$("[data-k]").forEach((el) => {
+      const v = s[el.dataset.k];
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (el.dataset.k === "blacklist") el.value = (v || []).join("\n");
+      else el.value = v ?? "";
+    });
+    $("#themes").innerHTML = THEMES.map(([k, n, bg, sel]) => `<div class="theme${s.theme === k ? " sel" : ""}" data-t="${k}"><div class="sw" style="background:${bg}"><div style="height:10px;margin-top:18px;background:${sel}"></div></div>${n}</div>`).join("");
+    const dirs = Object.entries(s.categoryDirs || {});
+    $("#catDirs").innerHTML = dirs.length ? `<table class="grid">${dirs.map(([c, d]) => `<tr><td style="width:110px">${esc(CAT_NAMES[c] || c)}</td><td>${esc(d)}</td></tr>`).join("")}</table>` : `<div class="muted" style="padding:6px">Chưa có.</div>`;
+  }
+  function collect() {
+    $$("[data-k]").forEach((el) => {
+      const k = el.dataset.k;
+      if (el.type === "checkbox") s[k] = el.checked;
+      else if (k === "blacklist") s[k] = el.value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
+      else if (el.type === "number" || el.dataset.num !== undefined) s[k] = Math.max(0, parseInt(el.value, 10) || 0);
+      else s[k] = el.value;
+    });
+    s.connections = Math.min(32, Math.max(1, s.connections));
+    s.maxConcurrent = Math.max(1, s.maxConcurrent);
+    s.timeoutSecs = Math.max(5, s.timeoutSecs);
+  }
+
+  $("#themes").onclick = (e) => {
+    const t = e.target.closest(".theme");
+    if (!t) return;
+    s.theme = t.dataset.t;
+    $$(".theme").forEach((x) => x.classList.toggle("sel", x === t));
+    document.documentElement.dataset.theme = s.theme;
+  };
+  $("#defaultExts").onclick = () => ($("[data-k=captureExts]").value = DEFAULT_EXTS);
+  $("#browseDir").onclick = async () => {
+    const d = await invoke("browse_folder", { start: $("[data-k=downloadDir]").value });
+    if (d) $("[data-k=downloadDir]").value = d;
+  };
+  $("#clearCatDirs").onclick = () => { s.categoryDirs = {}; fill(); };
+  async function hostStatus() {
+    const h = await invoke("host_status");
+    $("#hostName").textContent = h.hostName;
+    $("#extId").textContent = h.extensionId;
+    $("#hostState").textContent = h.registered ? "đã đăng ký" : "chưa đăng ký";
+    $("#hostState").className = h.registered ? "ok" : "err";
+    $("#openExt").disabled = !h.extensionDir;
+  }
+  $("#regHost").onclick = async () => { try { alert(await invoke("register_host", {})); } catch (e) { showError(e); } hostStatus(); };
+  $("#openExt").onclick = () => invoke("register_host", { openExtDir: true });
+  $("#cancel").onclick = closeSelf;
+  $("#ok").onclick = async () => {
+    collect();
+    try { await invoke("save_settings", { settings: s }); closeSelf(); } catch (e) { showError(e); }
+  };
+
+  (async () => {
+    s = await applyTheme();
+    fill();
+    hostStatus();
+    if (ARGS.tab) showTab(ARGS.tab);
+  })();
+  listen("args", (a) => a && a.tab && showTab(a.tab));
+</script>
+</body></html>

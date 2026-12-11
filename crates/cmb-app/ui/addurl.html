@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Nhập địa chỉ mới để tải</title><link rel="stylesheet" href="common.css">
+<style>
+  .hint { font-size: 11px; }
+  #auth { display: flex; gap: 8px; padding-left: 22px; }
+  #auth input { width: 150px; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="row"><span>Địa chỉ:</span><input id="url" type="text" class="grow" spellcheck="false"></div>
+  <label><input type="checkbox" id="useAuth"> Dùng xác thực (tên đăng nhập / mật khẩu)</label>
+  <div id="auth"><span>Tên:</span><input id="user" type="text"><span>Mật khẩu:</span><input id="pass" type="password"></div>
+  <div class="muted hint">Mẹo: có thể dán nhiều liên kết (mỗi dòng một liên kết) để mở hộp thoại tải hàng loạt.</div>
+  <div class="buttons"><button id="ok" class="default">Đồng ý</button><button id="cancel">Hủy</button></div>
+</div>
+<script src="common.js"></script>
+<script>
+  applyTheme();
+  const setArgs = (a) => { if (a && a.url) $("#url").value = a.url; $("#url").focus(); $("#url").select(); };
+  setArgs(ARGS);
+  listen("args", setArgs);
+  const syncAuth = () => $$("#auth input").forEach((i) => (i.disabled = !$("#useAuth").checked));
+  $("#useAuth").onchange = syncAuth; syncAuth();
+  $("#cancel").onclick = closeSelf;
+  $("#ok").onclick = async () => {
+    const raw = $("#url").value.trim();
+    const urls = raw.match(/(https?|ftp):\/\/[^\s"'<>]+/g) || [];
+    if (!urls.length) return alert("Địa chỉ không hợp lệ. Địa chỉ phải bắt đầu bằng http:// hoặc https://");
+    if (urls.length > 1) {
+      await invoke("open_window", { kind: "batch", args: { mode: "links", items: urls.map((url) => ({ url })) } });
+      return closeSelf();
+    }
+    let url = urls[0];
+    if ($("#useAuth").checked && $("#user").value) {
+      const u = new URL(url);
+      u.username = encodeURIComponent($("#user").value);
+      u.password = encodeURIComponent($("#pass").value);
+      url = u.toString();
+    }
+    await invoke("open_window", { kind: "fileinfo", args: { url } });
+    closeSelf();
+  };
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#ok").click(); });
+</script>
+</body></html>

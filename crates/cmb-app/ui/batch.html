@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Tải hàng loạt</title><link rel="stylesheet" href="common.css">
+<style>
+  #pattern { display: none; }
+  .list { flex: 1; min-height: 0; }
+  #rows td:first-child { width: 28px; }
+  #grid th:nth-child(3), #grid td:nth-child(3) { width: 70px; }
+  #filter { width: 160px; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <fieldset id="pattern"><legend>Mẫu địa chỉ</legend><div class="col">
+    <div class="row"><span>Địa chỉ</span><input id="tpl" type="text" class="grow" placeholder="https://example.com/files/part*.zip" spellcheck="false"></div>
+    <div class="row">
+      <span>Thay * bằng số từ</span><input id="from" type="number" value="1" style="width:70px">
+      <span>đến</span><input id="to" type="number" value="10" style="width:70px">
+      <span>Độ dài số</span><input id="width" type="number" value="1" min="1" max="8" style="width:55px">
+      <span class="muted">(vd 3 → 001)</span>
+      <span class="grow"></span><button id="gen">Tạo danh sách</button>
+    </div>
+  </div></fieldset>
+  <div class="row">
+    <span id="count" class="grow muted"></span>
+    <span>Lọc theo đuôi:</span><input id="filter" type="text" placeholder="vd: zip rar mp4">
+    <button id="checkAll">Chọn tất cả</button><button id="uncheckAll">Bỏ chọn</button>
+  </div>
+  <div class="list"><table class="grid" id="grid"><thead><tr><th></th><th>Tên tập tin</th><th>Kiểu</th><th>Địa chỉ</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="buttons">
+    <button id="queue">Thêm vào hàng đợi</button>
+    <button id="start" class="default">Bắt đầu tải</button>
+    <button id="cancel">Hủy</button>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+  let items = [];
+  const referer = ARGS.referer || null;
+  const nameOf = (u) => { try { return decodeURIComponent(new URL(u).pathname.split("/").filter(Boolean).pop() || new URL(u).host); } catch { return u; } };
+  const extOf = (n) => (n.includes(".") ? n.split(".").pop().toLowerCase().slice(0, 8) : "");
+
+  function setItems(list) {
+    const seen = new Set();
+    items = list.filter((i) => i.url && !seen.has(i.url) && seen.add(i.url)).map((i) => {
+      const name = i.filename || nameOf(i.url);
+      return { ...i, name, ext: extOf(name), checked: true };
+    });
+    render();
+  }
+  function render() {
+    const f = $("#filter").value.toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    items.forEach((i) => (i.visible = !f.length || f.includes(i.ext)));
+    $("#rows").innerHTML = items.map((i, n) => (i.visible ? `<tr><td><input type="checkbox" data-n="${n}" ${i.checked ? "checked" : ""}></td><td title="${esc(i.name)}">${fileIcon("General")}${esc(i.name)}</td><td>${esc(i.ext.toUpperCase())}</td><td title="${esc(i.url)}">${esc(i.url)}</td></tr>` : "")).join("");
+    const chosen = items.filter((i) => i.visible && i.checked).length;
+    $("#count").textContent = `${chosen} / ${items.length} liên kết được chọn`;
+  }
+  $("#rows").onchange = (e) => { if (e.target.dataset.n) { items[+e.target.dataset.n].checked = e.target.checked; render(); } };
+  $("#filter").oninput = render;
+  $("#checkAll").onclick = () => { items.forEach((i) => i.visible && (i.checked = true)); render(); };
+  $("#uncheckAll").onclick = () => { items.forEach((i) => (i.checked = false)); render(); };
+  $("#gen").onclick = () => {
+    const tpl = $("#tpl").value.trim();
+    if (!tpl.includes("*")) return alert("Địa chỉ mẫu phải chứa dấu *");
+    const a = +$("#from").value, b = +$("#to").value, w = +$("#width").value || 1;
+    if (Math.abs(b - a) > 10000) return alert("Tối đa 10000 liên kết");
+    const out = [];
+    for (let n = a; a <= b ? n <= b : n >= b; n += a <= b ? 1 : -1) out.push({ url: tpl.replace(/\*/g, String(n).padStart(w, "0")) });
+    setItems(out);
+  };
+  async function add(startQueue) {
+    const chosen = items.filter((i) => i.visible && i.checked);
+    if (!chosen.length) return alert("Chưa chọn liên kết nào");
+    const reqs = chosen.map((i) => ({ url: i.url, fileName: i.filename || null, referer: i.referer || referer, cookies: i.cookies || null, userAgent: i.userAgent || null }));
+    try { await invoke("add_many", { items: reqs, startQueue }); closeSelf(); } catch (e) { showError(e); }
+  }
+  $("#queue").onclick = () => add(false);
+  $("#start").onclick = () => add(true);
+  $("#cancel").onclick = closeSelf;
+  applyTheme();
+  if (ARGS.mode === "pattern") $("#pattern").style.display = "block";
+  setItems(ARGS.items || []);
+</script>
+</body></html>

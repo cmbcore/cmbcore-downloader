@@ -14,6 +14,6 @@ pub mod task;
 pub mod util;
 
 pub use error::{Error, Result};
-pub use manager::{AddRequest, Event, Manager};
+pub use manager::{AddRequest, Event, FreshLink, Manager};
 pub use settings::Settings;
 pub use task::{DownloadKind, Segment, Status, Task};

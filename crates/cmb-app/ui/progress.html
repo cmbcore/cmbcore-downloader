@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Đang tải</title><link rel="stylesheet" href="common.css">
+<style>
+  .dialog { padding: 8px 10px; gap: 6px; }
+  .info { display: grid; grid-template-columns: 130px 1fr; row-gap: 3px; column-gap: 8px; }
+  .info div:nth-child(odd) { color: var(--muted); }
+  .info .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+  #segbar { width: 100%; height: 14px; border: 1px solid var(--border); display: block; background: var(--seg-bg); }
+  #conns { height: 110px; }
+  #conns th:first-child, #conns td:first-child { width: 44px; text-align: right; }
+  #conns th:nth-child(2), #conns td:nth-child(2) { width: 120px; }
+  .page { padding: 8px; }
+  .complete h3 { margin: 0 0 6px; font-size: 14px; color: var(--ok); }
+  #detailsBox { display: flex; flex-direction: column; gap: 4px; }
+  .buttons button { min-width: 92px; }
+  #doneView .info { grid-template-columns: 90px 1fr; }
+</style></head>
+<body data-dialog>
+<div class="dialog" id="runView">
+  <div class="tabs">
+    <div class="tab active" data-page="pStatus">Trạng thái tải</div>
+    <div class="tab" data-page="pSpeed">Giới hạn tốc độ</div>
+    <div class="tab" data-page="pDone">Khi tải xong</div>
+  </div>
+  <div class="page active" id="pStatus">
+    <div class="info">
+      <div>URL</div><div class="v" id="vUrl"></div>
+      <div>Trạng thái</div><div class="v" id="vStatus"></div>
+      <div>Kích thước</div><div class="v" id="vSize"></div>
+      <div>Đã tải</div><div class="v" id="vDone"></div>
+      <div>Tốc độ</div><div class="v" id="vSpeed"></div>
+      <div>Thời gian còn lại</div><div class="v" id="vEta"></div>
+      <div>Hỗ trợ tải tiếp</div><div class="v" id="vResume"></div>
+    </div>
+  </div>
+  <div class="page" id="pSpeed">
+    <div class="col">
+      <label><input type="checkbox" id="limitOn"> Giới hạn tốc độ tải cho tập tin này</label>
+      <div class="row" style="padding-left:22px">Tốc độ tối đa <input type="number" id="limitKb" min="1" value="200" style="width:90px"> KB/giây</div>
+      <div class="muted">Áp dụng ngay khi đang tải. Giới hạn chung cho mọi tập tin nằm trong menu Tải về → Giới hạn tốc độ.</div>
+    </div>
+  </div>
+  <div class="page" id="pDone">
+    <div class="col">
+      <label><input type="checkbox" id="showComplete"> Hiện hộp thoại khi tải xong</label>
+      <label><input type="checkbox" id="openWhenDone"> Mở tập tin khi tải xong</label>
+      <label><input type="checkbox" id="shutdownWhenDone"> Tắt máy khi tải xong (sau 60 giây, có thể hủy bằng lệnh <code>shutdown /a</code>)</label>
+    </div>
+  </div>
+  <div class="progress"><div id="bar"></div></div>
+  <div id="detailsBox">
+    <canvas id="segbar" height="14"></canvas>
+    <div class="list" id="conns"><table class="grid"><thead><tr><th>N.</th><th>Đã tải</th><th>Thông tin</th></tr></thead><tbody id="connRows"></tbody></table></div>
+  </div>
+  <div class="buttons">
+    <button id="toggleDetails">&lt;&lt; Ẩn chi tiết</button>
+    <span class="grow"></span>
+    <button id="pause">Tạm dừng</button>
+    <button id="cancel">Hủy</button>
+  </div>
+</div>
+
+<div class="dialog complete" id="doneView" hidden>
+  <h3>Tải hoàn tất</h3>
+  <div class="info">
+    <div>Địa chỉ</div><div class="v" id="dUrl"></div>
+    <div>Kích thước</div><div class="v" id="dSize"></div>
+    <div>Lưu tại</div><div class="v" id="dPath"></div>
+  </div>
+  <div class="row" style="margin-top:6px"><label><input type="checkbox" id="dontShow"> Không hiện hộp thoại này nữa</label></div>
+  <div class="buttons">
+    <button id="dOpen" class="default">Mở</button>
+    <button id="dOpenWith">Mở bằng...</button>
+    <button id="dFolder">Mở thư mục</button>
+    <button id="dClose">Đóng</button>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+  const id = ARGS.id;
+  let task = null;
+  let segments = [];
+  let connections = 0;
+  let detailsShown = localStorage.getItem("progressDetails") !== "0";
+
+  $$(".tab").forEach((t) => (t.onclick = () => {
+    $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
+    $$(".page").forEach((p) => p.classList.toggle("active", p.id === t.dataset.page));
+  }));
+
+  function setDetails(show) {
+    detailsShown = show;
+    localStorage.setItem("progressDetails", show ? "1" : "0");
+    $("#detailsBox").style.display = show ? "" : "none";
+    $("#toggleDetails").innerHTML = show ? "&lt;&lt; Ẩn chi tiết" : "Hiện chi tiết &gt;&gt;";
+    thisWindow().setSize(new T.window.LogicalSize(520, show ? 400 : 255));
+  }
+  $("#toggleDetails").onclick = () => setDetails(!detailsShown);
+
+  function statusLine(t) {
+    switch (t.status) {
+      case "connecting": return "Đang kết nối...";
+      case "downloading": return t.kind === "hls" ? `Đang nhận dữ liệu... (đoạn ${t.hlsDone || 0}/${t.hlsTotal || "?"})` : "Đang nhận dữ liệu...";
+      case "assembling": return "Đang ghép video...";
+      case "paused": return "Đã tạm dừng";
+      case "queued": return "Đang chờ";
+      case "error": return t.linkExpired ? "Liên kết đã hết hạn — cần làm mới địa chỉ tải" : `Lỗi: ${t.error || ""}`;
+      case "completed": return "Hoàn tất";
+    }
+    return t.status;
+  }
+
+  function render() {
+    const t = task;
+    if (!t) return;
+    if (t.status === "completed") return showDone();
+    const pct = percentOf(t);
+    thisWindow().setTitle(`${pct != null ? pct.toFixed(0) + "% " : ""}${t.fileName}`);
+    $("#vUrl").textContent = t.url;
+    $("#vUrl").title = t.url;
+    $("#vStatus").textContent = statusLine(t);
+    $("#vStatus").className = "v" + (t.status === "error" ? " err" : "");
+    $("#vSize").textContent = t.size ? fmtSize(t.size) : t.kind === "hls" ? "Không rõ (luồng video)" : "Không rõ";
+    $("#vDone").textContent = `${fmtSize(t.downloaded || 0)}${pct != null ? ` (${pct.toFixed(3)} %)` : ""}`;
+    $("#vSpeed").textContent = t.status === "downloading" ? fmtSpeed(t.speed) || "0 KB/giây" : "";
+    $("#vEta").textContent = fmtTime(etaOf(t));
+    $("#vResume").textContent = t.status === "connecting" || t.status === "queued" ? "" : t.resumable ? "Có" : "Không";
+    $("#bar").style.width = `${pct ?? 0}%`;
+    const active = ["connecting", "downloading", "assembling"].includes(t.status);
+    $("#pause").textContent = active ? "Tạm dừng" : t.linkExpired ? "Làm mới link..." : "Tiếp tục";
+    $("#pause").disabled = t.status === "assembling";
+    $("#cancel").textContent = active ? "Hủy" : "Đóng";
+    drawSegments();
+  }
+
+  function drawSegments() {
+    const c = $("#segbar");
+    const w = (c.width = c.clientWidth || 480);
+    const ctx = c.getContext("2d");
+    const css = getComputedStyle(document.documentElement);
+    ctx.fillStyle = css.getPropertyValue("--seg-bg");
+    ctx.fillRect(0, 0, w, c.height);
+    const size = task?.size;
+    ctx.fillStyle = css.getPropertyValue("--seg-done").trim() || "#2f8be6";
+    if (size && segments.length) {
+      for (const s of segments) {
+        const x0 = (s.start / size) * w, x1 = (s.pos / size) * w;
+        ctx.fillRect(x0, 0, Math.max(x1 - x0, s.pos > s.start ? 1 : 0), c.height);
+      }
+      ctx.fillStyle = css.getPropertyValue("--border");
+      for (const s of segments) ctx.fillRect(Math.floor((s.start / size) * w), 0, 1, 3);
+    } else if (task) {
+      const pct = percentOf(task) ?? 0;
+      ctx.fillRect(0, 0, (pct / 100) * w, c.height);
+    }
+    const active = task && task.status === "downloading";
+    const rows = segments.length
+      ? segments
+          .map((s, i) => ({ s, i }))
+          .filter(({ s }) => s.end !== s.start)
+          .map(({ s, i }) => {
+            const done = s.pos >= s.end;
+            const info = done ? "Đã xong" : active ? "Đang nhận dữ liệu..." : "";
+            return `<tr><td>${i + 1}</td><td>${fmtSize(s.pos - s.start)}</td><td>${info}</td></tr>`;
+          })
+      : task?.kind === "hls"
+      ? [`<tr><td>1</td><td>${fmtSize(task.downloaded || 0)}</td><td>${active ? `Đoạn ${task.hlsDone}/${task.hlsTotal}` : ""}</td></tr>`]
+      : [];
+    $("#connRows").innerHTML = rows.join("");
+  }
+
+  function showDone() {
+    const t = task;
+    $("#runView").hidden = true;
+    $("#doneView").hidden = false;
+    thisWindow().setTitle("Tải hoàn tất");
+    thisWindow().setSize(new T.window.LogicalSize(520, 210));
+    $("#dUrl").textContent = t.url;
+    $("#dUrl").title = t.url;
+    $("#dSize").textContent = fmtSize(t.size || t.downloaded);
+    const p = `${t.saveDir}\\${t.fileName}`;
+    $("#dPath").textContent = p;
+    $("#dPath").title = p;
+    $("#dOpen").focus();
+    if ($("#openWhenDone").checked) invoke("open_file", { id });
+    if ($("#shutdownWhenDone").checked) invoke("shutdown_pc", { mode: "shutdown" });
+  }
+
+  async function dontShowCheck() {
+    if ($("#dontShow").checked) {
+      const s = await invoke("get_settings");
+      await invoke("save_settings", { settings: { ...s, showCompleteDialog: false } });
+    }
+  }
+  $("#dOpen").onclick = async () => { await dontShowCheck(); invoke("open_file", { id }).catch(showError); closeSelf(); };
+  $("#dOpenWith").onclick = async () => { await dontShowCheck(); invoke("open_with", { id }); closeSelf(); };
+  $("#dFolder").onclick = async () => { await dontShowCheck(); invoke("open_folder", { id }); closeSelf(); };
+  $("#dClose").onclick = async () => { await dontShowCheck(); closeSelf(); };
+
+  $("#pause").onclick = () => {
+    if (!task) return;
+    if (["connecting", "downloading"].includes(task.status)) invoke("stop", { ids: [id] });
+    else if (task.linkExpired) invoke("open_window", { kind: "refresh", args: { id } });
+    else invoke("resume", { ids: [id], showProgress: false });
+  };
+  $("#cancel").onclick = () => {
+    if (task && ["connecting", "downloading"].includes(task.status)) invoke("stop", { ids: [id] });
+    closeSelf();
+  };
+
+  $("#limitOn").onchange = $("#limitKb").onchange = () => {
+    const kb = $("#limitOn").checked ? Math.max(1, +$("#limitKb").value || 1) : 0;
+    invoke("set_task_speed_limit", { id, kbps: kb });
+  };
+  $("#showComplete").onchange = async () => {
+    const s = await invoke("get_settings");
+    await invoke("save_settings", { settings: { ...s, showCompleteDialog: $("#showComplete").checked } });
+  };
+
+  listen("dl", (ev) => {
+    if (ev.type === "updated" && ev.task.id === id) {
+      task = ev.task;
+      if (task.segments?.length) segments = task.segments;
+      render();
+    } else if (ev.type === "progress" && ev.id === id && task) {
+      Object.assign(task, { downloaded: ev.downloaded, size: ev.size, speed: ev.speed, hlsDone: ev.hlsDone, hlsTotal: ev.hlsTotal });
+      if (task.status === "connecting") task.status = "downloading";
+      if (ev.segments.length) segments = ev.segments;
+      connections = ev.connections;
+      render();
+    } else if (ev.type === "removed" && ev.ids.includes(id)) {
+      closeSelf();
+    }
+  });
+
+  (async () => {
+    const s = await applyTheme();
+    $("#showComplete").checked = s.showCompleteDialog;
+    task = await invoke("get_task", { id });
+    if (!task) return closeSelf();
+    segments = task.segments || [];
+    if (task.speedLimit) { $("#limitOn").checked = true; $("#limitKb").value = Math.round(task.speedLimit / 1024); }
+    if (task.status === "completed") return showDone();
+    setDetails(detailsShown);
+    render();
+  })();
+</script>
+</body></html>

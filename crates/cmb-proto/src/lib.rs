@@ -57,6 +57,8 @@ pub struct ExtConfig {
     pub skip_key: String,
     pub app_version: String,
     pub show_video_button: bool,
+    /// The app waits for a fresh link of an expired download: capture every download.
+    pub capture_all: bool,
 }
 
 /// Messages travelling towards the extension.

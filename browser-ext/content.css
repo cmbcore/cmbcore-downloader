@@ -1,0 +1,18 @@
+.cmbcore-vbtn {
+  position: absolute; z-index: 2147483646; display: none; align-items: center; gap: 6px;
+  padding: 4px 10px 4px 6px; border-radius: 4px; border: 1px solid #0b4fa0; cursor: pointer;
+  background: linear-gradient(#3b97f0, #1663c7); color: #fff !important; font: 600 12px/1.4 "Segoe UI", Arial, sans-serif;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35); user-select: none; opacity: .93;
+}
+.cmbcore-vbtn:hover { opacity: 1; background: linear-gradient(#4aa3ff, #1a6fd8); }
+.cmbcore-vbtn svg { width: 16px; height: 16px; }
+.cmbcore-vbtn .x { margin-left: 6px; opacity: .7; font-weight: 400; }
+.cmbcore-vbtn .x:hover { opacity: 1; }
+.cmbcore-menu {
+  position: absolute; z-index: 2147483647; min-width: 300px; max-width: 520px; background: #fff; color: #111;
+  border: 1px solid #999; box-shadow: 0 4px 16px rgba(0,0,0,.3); font: 12px/1.5 "Segoe UI", Arial, sans-serif; padding: 3px 0;
+}
+.cmbcore-menu div { padding: 4px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.cmbcore-menu div:hover { background: #3399ff; color: #fff; }
+.cmbcore-menu .hdr { color: #666; cursor: default; font-weight: 600; }
+.cmbcore-menu .hdr:hover { background: none; color: #666; }

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Thông tin tập tin tải về</title><link rel="stylesheet" href="common.css">
+<style>
+  .main { display: flex; gap: 12px; }
+  .form { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .side { width: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; text-align: center; }
+  .side svg { width: 48px; height: 48px; margin: 0; }
+  #size { font-weight: 600; }
+  .lbl { width: 72px; }
+  #browse { min-width: 30px; padding: 0 6px; }
+  .buttons button { min-width: 100px; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="main">
+    <div class="form">
+      <div class="row"><span class="lbl">URL</span><input id="url" type="text" class="grow" spellcheck="false"></div>
+      <div class="row"><span class="lbl">Danh mục</span><select id="cat" class="grow"></select></div>
+      <div class="row"><span class="lbl">Lưu thành</span><input id="path" type="text" class="grow" spellcheck="false"><button id="browse" title="Chọn thư mục / tên file">...</button></div>
+      <div class="row"><span class="lbl"></span><label><input type="checkbox" id="remember"> Nhớ đường dẫn này cho danh mục “<span id="catName"></span>”</label></div>
+      <div class="row"><span class="lbl">Mô tả</span><input id="desc" type="text" class="grow"></div>
+    </div>
+    <div class="side">
+      <div id="bigIcon"></div>
+      <div id="size" class="muted">Đang kiểm tra...</div>
+      <div id="resumable" class="muted"></div>
+    </div>
+  </div>
+  <div id="msg" class="err ellipsis"></div>
+  <div class="buttons">
+    <button id="later" title="Thêm vào hàng đợi chính, chưa tải ngay">Tải về sau</button>
+    <button id="start" class="default">Bắt đầu tải</button>
+    <button id="cancel">Hủy</button>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+  let req = ARGS || {};
+  let fileName = "", dir = "", userEdited = false, probed = null;
+
+  const joinPath = (d, n) => (d.endsWith("\\") ? d + n : `${d}\\${n}`);
+  function splitPath(p) {
+    const i = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
+    return i < 0 ? ["", p] : [p.slice(0, i), p.slice(i + 1)];
+  }
+  function nameFromUrl(u) {
+    try { const s = new URL(u).pathname.split("/").filter(Boolean).pop(); return s ? decodeURIComponent(s) : ""; } catch { return ""; }
+  }
+  function setIcon(cat) { $("#bigIcon").innerHTML = fileIcon(cat).replace('class="icon"', 'width="48" height="48"'); }
+
+  async function suggest(category) {
+    const s = await invoke("suggest_dir", { fileName, category: category || null });
+    $("#cat").value = s.category;
+    $("#catName").textContent = CAT_NAMES[s.category] || s.category;
+    setIcon(s.category);
+    if (!userEdited) { dir = s.dir; $("#path").value = joinPath(dir, fileName); }
+  }
+
+  async function init(a) {
+    req = a || {};
+    const cats = await invoke("categories");
+    $("#cat").innerHTML = cats.map((c) => `<option value="${c}">${esc(CAT_NAMES[c] || c)}</option>`).join("");
+    $("#url").value = req.url || "";
+    $("#desc").value = req.pageTitle && req.kind === "hls" ? "" : "";
+    fileName = req.filename || nameFromUrl(req.url) || "download";
+    if (req.kind === "hls" && !/\.(mp4|ts|mkv)$/i.test(fileName)) fileName = fileName.replace(/\.m3u8?$/i, "") + ".mp4";
+    await suggest();
+    if (req.size) $("#size").textContent = fmtSize(req.size);
+    if (req.kind === "hls") {
+      $("#size").textContent = "Video HLS";
+      $("#resumable").textContent = "Luồng video (m3u8)";
+      return;
+    }
+    probe();
+  }
+
+  async function probe() {
+    $("#msg").textContent = "";
+    try {
+      probed = await invoke("probe_url", { url: $("#url").value.trim(), referer: req.referer || null, cookies: req.cookies || null, userAgent: req.userAgent || null });
+      $("#size").textContent = probed.size ? fmtSize(probed.size) : "Không rõ kích thước";
+      $("#size").classList.remove("muted");
+      $("#resumable").textContent = probed.resumable ? "Hỗ trợ tải tiếp: Có" : "Hỗ trợ tải tiếp: Không";
+      if (!req.filename && probed.fileName && probed.fileName !== fileName) {
+        fileName = probed.fileName;
+        await suggest();
+      }
+    } catch (e) {
+      $("#size").textContent = "";
+      $("#msg").textContent = `Không kiểm tra được: ${e}`;
+    }
+  }
+
+  $("#cat").onchange = () => { userEdited = false; suggest($("#cat").value); };
+  $("#path").oninput = () => { userEdited = true; };
+  $("#url").onchange = () => { if (!req.filename) { fileName = nameFromUrl($("#url").value) || fileName; suggest(); } probe(); };
+  $("#browse").onclick = async () => {
+    const p = await invoke("save_as_dialog", { path: $("#path").value });
+    if (p) { $("#path").value = p; userEdited = true; }
+  };
+  $("#cancel").onclick = closeSelf;
+
+  async function add(start) {
+    const [d, n] = splitPath($("#path").value.trim());
+    if (!d || !n) return alert("Đường dẫn lưu không hợp lệ");
+    if ($("#remember").checked) {
+      const s = await invoke("get_settings");
+      s.categoryDirs = { ...s.categoryDirs, [$("#cat").value]: d };
+      await invoke("save_settings", { settings: s });
+    }
+    try {
+      await invoke("add_download", {
+        req: {
+          url: $("#url").value.trim(), kind: req.kind === "hls" ? "hls" : "file", fileName: n, saveDir: d,
+          description: $("#desc").value, referer: req.referer || null, cookies: req.cookies || null, userAgent: req.userAgent || null,
+          headers: Object.entries(req.headers || {}), size: probed?.size ?? req.size ?? null, mime: probed?.mime ?? req.mime ?? null,
+          start, queue: start ? null : "main",
+        },
+      });
+      closeSelf();
+    } catch (e) { $("#msg").textContent = String(e); }
+  }
+  $("#start").onclick = () => add(true);
+  $("#later").onclick = () => add(false);
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.target.matches("textarea")) $("#start").click(); });
+
+  applyTheme();
+  init(ARGS);
+</script>
+</body></html>

@@ -55,6 +55,10 @@ pub enum Event {
     Removed { ids: Vec<u64> },
     Completed { id: u64 },
     Failed { id: u64, error: String },
+    /// The link of a partially downloaded file expired: ask the user to refresh it.
+    LinkExpired { id: u64, referer: Option<String> },
+    /// A fresh address from the browser was attached to a waiting download.
+    LinkRefreshed { id: u64 },
     Queue { running: bool },
     QueueDone,
     Settings { settings: Settings },
@@ -85,7 +89,22 @@ pub struct Manager {
     events: broadcast::Sender<Event>,
     next_id: AtomicU64,
     queue_running: AtomicBool,
+    /// Download waiting for a new address from the browser ("Refresh download address").
+    refresh_wait: Mutex<Option<u64>>,
+    task_limiters: Mutex<HashMap<u64, Arc<Limiter>>>,
     rt: Handle,
+}
+
+/// Fields of a browser download used to refresh an expired address.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FreshLink {
+    pub url: String,
+    pub file_name: Option<String>,
+    pub size: Option<u64>,
+    pub referer: Option<String>,
+    pub cookies: Option<String>,
+    pub user_agent: Option<String>,
 }
 
 impl Manager {
@@ -117,6 +136,8 @@ impl Manager {
             events,
             next_id: AtomicU64::new(next),
             queue_running: AtomicBool::new(false),
+            refresh_wait: Mutex::new(None),
+            task_limiters: Mutex::new(HashMap::new()),
             rt,
         })
     }
@@ -251,6 +272,7 @@ impl Manager {
             hls_done: 0,
             hls_total: 0,
             auto_name,
+            link_expired: false,
             speed: 0.0,
         };
         self.tasks.lock().unwrap().push(task.clone());
@@ -324,7 +346,6 @@ impl Manager {
         let me = self.clone();
         self.rt.spawn(async move {
             me.run_task(id, token).await;
-            me.running.lock().unwrap().remove(&id);
             me.pump_queue();
         });
     }
@@ -376,6 +397,70 @@ impl Manager {
         self.persist();
     }
 
+    // ---------------------------------------------------------------- refresh address
+
+    /// Wait for the next matching browser download to replace the address of `id`.
+    pub fn begin_refresh(&self, id: u64) {
+        *self.refresh_wait.lock().unwrap() = Some(id);
+    }
+
+    pub fn cancel_refresh(&self) {
+        *self.refresh_wait.lock().unwrap() = None;
+    }
+
+    pub fn refresh_target(&self) -> Option<u64> {
+        *self.refresh_wait.lock().unwrap()
+    }
+
+    /// If a download is waiting for a new address and `link` looks like the same file,
+    /// take over its URL and cookies and resume. Returns the refreshed task.
+    pub fn apply_refresh(self: &Arc<Self>, link: &FreshLink) -> Option<Task> {
+        let id = self.refresh_target()?;
+        let t = self.task(id)?;
+        let size_ok = match (t.size, link.size) {
+            (Some(a), Some(b)) => a == b,
+            _ => true,
+        };
+        let name = link
+            .file_name
+            .as_deref()
+            .map(util::sanitize_filename)
+            .or_else(|| util::filename_from_url(&link.url));
+        let strip = |n: &str| {
+            // "file (2).zip" was renamed by us; compare with the original stem.
+            let (stem, ext) = util::split_ext(n);
+            let stem = stem.rsplit_once(" (").filter(|(_, r)| r.ends_with(')')).map_or(stem, |(s, _)| s);
+            format!("{stem}{ext}").to_lowercase()
+        };
+        let name_ok = name.as_deref().map_or(true, |n| strip(n) == strip(&t.file_name));
+        // Same size is strong evidence; otherwise require the same name.
+        let matches = (t.size.is_some() && link.size.is_some() && size_ok) || (size_ok && name_ok);
+        if !matches {
+            return None;
+        }
+        *self.refresh_wait.lock().unwrap() = None;
+        let t = self.update(id, |t| {
+            t.url = link.url.clone();
+            if link.referer.is_some() {
+                t.referer = link.referer.clone();
+            }
+            if link.cookies.is_some() {
+                t.cookies = link.cookies.clone();
+            }
+            if link.user_agent.is_some() {
+                t.user_agent = link.user_agent.clone();
+            }
+            t.link_expired = false;
+            t.error = None;
+            t.status = Status::Queued;
+        })?;
+        self.persist();
+        self.emit(Event::Updated { task: t.clone() });
+        self.emit(Event::LinkRefreshed { id });
+        self.start(id);
+        Some(t)
+    }
+
     pub fn set_description(&self, id: u64, description: String) {
         self.update_emit(id, |t| t.description = description);
         self.persist();
@@ -407,6 +492,9 @@ impl Manager {
     }
 
     pub fn set_task_speed_limit(&self, id: u64, bytes_per_sec: u64) {
+        if let Some(l) = self.task_limiters.lock().unwrap().get(&id) {
+            l.set_rate(bytes_per_sec);
+        }
         self.update_emit(id, |t| t.speed_limit = bytes_per_sec);
         self.persist();
     }
@@ -470,6 +558,7 @@ impl Manager {
             t.error = None;
             t.last_try = Some(util::now_ms());
         }) else {
+            self.running.lock().unwrap().remove(&id);
             return;
         };
         let res = match t.kind {
@@ -499,17 +588,23 @@ impl Manager {
             Err(e) => {
                 tracing::error!("download {id}: {e}");
                 let msg = e.to_string();
-                (
-                    self.update(id, |t| {
-                        t.status = Status::Error;
-                        t.error = Some(msg.clone());
-                        t.speed = 0.0;
-                    }),
-                    Some(Event::Failed { id, error: msg }),
-                )
+                let expired = e.is_link_expired();
+                let task = self.update(id, |t| {
+                    t.status = Status::Error;
+                    t.error = Some(msg.clone());
+                    t.speed = 0.0;
+                    t.link_expired = expired;
+                });
+                let ev = match &task {
+                    Some(t) if expired => Event::LinkExpired { id, referer: t.referer.clone() },
+                    _ => Event::Failed { id, error: msg },
+                };
+                (task, Some(ev))
             }
         };
         self.persist();
+        // Leave the running set before notifying, so a listener can restart it right away.
+        self.running.lock().unwrap().remove(&id);
         if let Some(task) = task {
             self.emit(Event::Updated { task });
         }
@@ -585,6 +680,15 @@ impl Manager {
             r = http::probe(&self.client, &t.url, &params) => r?,
         };
 
+        // A partially downloaded file whose link now points to something else: the
+        // address most likely expired (servers often answer with an HTML page).
+        let has_progress = t.progress_bytes() > 0 && t.part_path().exists();
+        let html_now = info.mime.as_deref().is_some_and(|m| m.starts_with("text/html"));
+        let html_before = t.mime.as_deref().is_some_and(|m| m.starts_with("text/html"));
+        if has_progress && ((t.size.is_some() && info.size != t.size) || (html_now && !html_before)) {
+            return Err(Error::RemoteChanged);
+        }
+
         // Keep the previous progress only if the remote file is still the same.
         let mut segments = t.segments.clone();
         let changed = (t.size.is_some() && info.size != t.size)
@@ -638,13 +742,15 @@ impl Manager {
         }
 
         let shared = Arc::new(Shared::new(&segments));
+        let task_limit = Arc::new(Limiter::new(t.speed_limit));
+        self.task_limiters.lock().unwrap().insert(id, task_limit.clone());
         let ctx = Arc::new(engine::Ctx {
             client: self.client.clone(),
             params,
             url: info.final_url.clone(),
             file: Arc::new(file),
             global_limit: self.limiter.clone(),
-            task_limit: Arc::new(Limiter::new(t.speed_limit)),
+            task_limit,
             cancel: token.clone(),
             connections,
             resumable: info.resumable,
@@ -654,6 +760,7 @@ impl Manager {
         let stop_tick = CancellationToken::new();
         let ticker = self.spawn_ticker(id, Source::File(shared.clone()), stop_tick.clone());
         let out = engine::run(ctx, shared.clone()).await;
+        self.task_limiters.lock().unwrap().remove(&id);
         stop_tick.cancel();
         let _ = ticker.await;
 

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Liên kết tải đã hết hạn</title><link rel="stylesheet" href="common.css">
+<style>
+  .head { display: flex; gap: 12px; align-items: flex-start; }
+  .head svg { width: 40px; height: 40px; flex: none; }
+  .steps { margin: 4px 0 0 18px; padding: 0; line-height: 1.6; }
+  #waiting { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+  .spin { width: 14px; height: 14px; border: 2px solid var(--border-soft); border-top-color: var(--accent); border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  #manual { display: none; }
+  .buttons button { min-width: 110px; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="head">
+    <svg viewBox="0 0 40 40"><path d="M20 3L38 36H2z" fill="#ffc107" stroke="#b28704"/><path d="M20 14v11" stroke="#333" stroke-width="3.4" stroke-linecap="round"/><circle cx="20" cy="30.5" r="2" fill="#333"/></svg>
+    <div class="col grow" style="gap:4px">
+      <b id="title">Liên kết tải đã hết hạn</b>
+      <div class="muted ellipsis" id="file"></div>
+      <div class="err ellipsis" id="reason"></div>
+    </div>
+  </div>
+  <div id="explain">
+    Máy chủ không còn chấp nhận địa chỉ tải cũ (link có thời hạn hoặc phiên đăng nhập đã hết).
+    Phần đã tải <b id="done"></b> vẫn được giữ lại. Để tải tiếp:
+    <ol class="steps">
+      <li>Bấm <b>Mở trang tải</b>, CMBCore sẽ mở trang chứa liên kết trong trình duyệt.</li>
+      <li>Bấm lại vào liên kết/nút tải trên trang đó (đăng nhập lại nếu cần).</li>
+      <li>CMBCore tự nhận liên kết và cookie mới, rồi <b>tải tiếp</b> từ chỗ đang dở.</li>
+    </ol>
+  </div>
+  <div class="row"><span class="muted">Trang nguồn:</span><a href="#" id="page" class="ellipsis grow"></a></div>
+  <div id="waiting" hidden><div class="spin"></div><span>Đang chờ liên kết mới từ trình duyệt... Hãy bấm tải lại trên trang web.</span></div>
+  <div id="manual" class="row"><input id="newUrl" type="text" class="grow" placeholder="Dán địa chỉ tải mới vào đây" spellcheck="false"><button id="applyUrl">Áp dụng</button></div>
+  <div id="ok" class="ok" hidden>✔ Đã nhận liên kết mới — đang tải tiếp.</div>
+  <div class="buttons">
+    <button id="manualBtn">Nhập link mới...</button>
+    <span class="grow"></span>
+    <button id="open" class="default">Mở trang tải</button>
+    <button id="cancel">Hủy</button>
+  </div>
+</div>
+<script src="common.js"></script>
+<script>
+  const id = ARGS.id;
+  let task = null, waiting = false;
+
+  async function load() {
+    await applyTheme();
+    task = await invoke("get_task", { id });
+    if (!task) return closeSelf();
+    $("#file").textContent = task.fileName;
+    $("#reason").textContent = task.error || (task.linkExpired ? "" : "Bạn có thể làm mới địa chỉ tải bất cứ lúc nào.");
+    if (!task.linkExpired) $("#title").textContent = "Làm mới địa chỉ tải";
+    const pct = percentOf(task);
+    $("#done").textContent = `${fmtSize(task.downloaded || 0)}${pct != null && task.size ? ` / ${fmtSize(task.size)} (${pct.toFixed(1)}%)` : ""}`;
+    const page = task.referer || task.url;
+    $("#page").textContent = page;
+    $("#page").title = page;
+    if ((await invoke("refresh_waiting")) === id) setWaiting(true);
+  }
+
+  function setWaiting(on) {
+    waiting = on;
+    $("#waiting").hidden = !on;
+    $("#open").textContent = on ? "Mở lại trang" : "Mở trang tải";
+  }
+
+  $("#page").onclick = (e) => { e.preventDefault(); invoke("open_url", { url: $("#page").textContent }); };
+  $("#open").onclick = async () => {
+    try { await invoke("refresh_address", { id, openPage: true }); setWaiting(true); } catch (e) { showError(e); }
+  };
+  $("#manualBtn").onclick = () => { $("#manual").style.display = "flex"; $("#newUrl").focus(); };
+  $("#applyUrl").onclick = async () => {
+    try { await invoke("refresh_with_url", { id, url: $("#newUrl").value }); } catch (e) { showError(e); }
+  };
+  $("#cancel").onclick = async () => { if (waiting) await invoke("cancel_refresh"); closeSelf(); };
+  thisWindow().onCloseRequested(async () => { if (waiting) await invoke("cancel_refresh"); });
+
+  listen("dl", (ev) => {
+    if (ev.type === "linkRefreshed" && ev.id === id) {
+      setWaiting(false);
+      $("#ok").hidden = false;
+      $$(".buttons button").forEach((b) => (b.disabled = true));
+      waiting = false;
+      setTimeout(closeSelf, 1500);
+    }
+    if (ev.type === "removed" && ev.ids.includes(id)) closeSelf();
+  });
+  listen("args", load);
+  load();
+</script>
+</body></html>

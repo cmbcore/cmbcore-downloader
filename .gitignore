@@ -1,3 +1,6 @@
 /target
 /keys
 *.cmbdl
+.playwright-mcp
+/dist
+/extension

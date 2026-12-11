@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<style>
+  body { width: 340px; margin: 0; font: 12px "Segoe UI", Arial, sans-serif; color: #111; }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: linear-gradient(#fdfdfd, #e3ecf7); border-bottom: 1px solid #a9b8cc; }
+  header img { width: 24px; height: 24px; }
+  header b { font-size: 13px; flex: 1; }
+  .sec { padding: 8px 12px; border-bottom: 1px solid #e3e3e3; }
+  .ok { color: #1b8a2a; } .err { color: #c62828; }
+  .muted { color: #666; }
+  .media div { display: flex; gap: 6px; align-items: center; padding: 3px 0; }
+  .media span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { font: inherit; padding: 2px 10px; border: 1px solid #a0a0a0; background: linear-gradient(#fdfdfd, #e6e6e6); border-radius: 2px; }
+  button:hover { background: linear-gradient(#eaf6fd, #bee6fd); border-color: #a6d2f5; }
+  label { display: flex; gap: 6px; align-items: center; }
+</style></head>
+<body>
+<header><img src="icons/icon32.png" alt=""><b>CMBCore Downloader</b></header>
+<div class="sec"><div id="status"></div><div id="error" class="muted"></div><div style="margin-top:6px"><button id="reconnect">Kết nối lại</button></div></div>
+<div class="sec"><label><input type="checkbox" id="enabled"> Bắt tải xuống từ trình duyệt</label><div class="muted" style="margin-top:4px">Giữ <b>Alt</b> khi bấm liên kết để trình duyệt tự tải.</div></div>
+<div class="sec"><b>Video/âm thanh trên trang này</b><div class="media" id="media"></div></div>
+<script src="popup.js"></script>
+</body></html>

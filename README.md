@@ -1,0 +1,46 @@
+# CMBCore Downloader
+
+Trình quản lý tải xuống mã nguồn mở cho Windows, viết bằng Rust: đa kết nối, tải tiếp, hàng đợi, lập lịch, bắt video HLS/DASH và tích hợp trình duyệt.
+
+- **Lõi tải**: đa kết nối với *dynamic segmentation*, tạm dừng / tải tiếp (kể cả sau khi tắt máy), tự thử lại, giới hạn tốc độ (chung và từng file, áp dụng ngay), tải video HLS (m3u8, AES-128) và ghép thành MP4 bằng ffmpeg nếu có.
+- **Làm mới liên kết hết hạn**: khi máy chủ từ chối link cũ (401/403/404/410, hoặc file đã thay đổi), app giữ nguyên phần đã tải, mở trang nguồn và chờ người dùng bấm tải lại. Extension bắt link và cookie mới, app ghép vào đúng file rồi tải tiếp.
+- **Giao diện**: thanh công cụ (Thêm URL, Tiếp tục, Dừng, Dừng tất cả, Xóa, Xóa hoàn tất, Tùy chọn, Lập lịch, Hàng đợi), cây danh mục, danh sách tải, menu chuột phải, hộp thoại Thông tin tập tin, cửa sổ tiến trình có thanh phân đoạn theo từng kết nối, hộp thoại Tải hoàn tất, Tải hàng loạt, Lập lịch, khay hệ thống, theo dõi clipboard, kéo thả liên kết.
+- **Tích hợp trình duyệt**: extension MV3 riêng, native messaging host `com.cmbcore.downloader`.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `crates/cmb-core` | Engine tải, hàng đợi, lưu trạng thái (`%APPDATA%\CMBCore Downloader\tasks.json`) |
+| `crates/cmb-proto` | Định nghĩa message giữa extension, host và app |
+| `crates/cmb-ipc` | Named pipe `\\.\pipe\com.cmbcore.downloader` |
+| `crates/cmb-host` | `cmb-host.exe`: native messaging host |
+| `crates/cmb-app` | `cmb-app.exe`: ứng dụng Tauri v2 (UI trong `ui/`) |
+| `browser-ext` | Extension Chrome/Edge/Firefox |
+| `keys` | Khóa riêng của extension (giữ ID cố định), **không commit** |
+
+## Build (Windows)
+
+Yêu cầu: Rust stable, Visual Studio Build Tools 2022 (C++), WebView2 (có sẵn trên Windows 10/11).
+
+```powershell
+. .\scripts\env.ps1          # nạp môi trường MSVC (cần trên máy này vì Git Bash che link.exe)
+cargo test                   # chạy test
+cargo build -p cmb-app -p cmb-host
+.\target\debug\cmb-app.exe   # app tự đăng ký native host khi chạy
+```
+
+Bản phát hành: `powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1`. Script tạo thư mục `dist\CMBCoreDownloader`, sau đó chạy `install.ps1` trong thư mục đó để cài cho người dùng hiện tại.
+
+## Cài extension
+
+1. Mở `chrome://extensions` (hoặc `edge://extensions`), bật **Developer mode**.
+2. **Load unpacked**, chọn thư mục `browser-ext` (đã cài thì nằm trong `%LOCALAPPDATA%\Programs\CMBCore Downloader\browser-ext`).
+3. ID extension phải là `cknpjfnfjooiipobncamjnfhcpkgfpgk`. Biểu tượng không có dấu `!` nghĩa là đã kết nối được với app.
+
+Giữ **Alt** khi bấm liên kết để trình duyệt tự tải. Tải video: rê chuột lên video, bấm **Tải video này**, hoặc dùng popup của extension.
+
+## Ghi chú
+- Video có DRM (Widevine/PlayReady, SAMPLE-AES) và luồng DASH chưa được hỗ trợ.
+- Để có file MP4 từ HLS, đặt `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn. Nếu không có ffmpeg, video được lưu dạng `.ts`.
+- Site Grabber và FTP thuộc giai đoạn sau (xem `docs/PLAN.md`).

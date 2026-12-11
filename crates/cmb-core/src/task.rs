@@ -92,6 +92,9 @@ pub struct Task {
     /// File name was guessed from the URL and may be replaced by the server-provided one.
     #[serde(default)]
     pub auto_name: bool,
+    /// The last attempt failed because the link expired; waiting for a fresh address.
+    #[serde(default)]
+    pub link_expired: bool,
     /// Live values (not meaningful after restart).
     #[serde(default)]
     pub speed: f64,

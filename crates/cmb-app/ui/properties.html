@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Thuộc tính</title><link rel="stylesheet" href="common.css">
+<style>
+  .lbl { width: 100px; color: var(--muted); }
+  .v { user-select: text; -webkit-user-select: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
+  .head svg { width: 32px; height: 32px; }
+</style></head>
+<body data-dialog>
+<div class="dialog">
+  <div class="head"><span id="icon"></span><b id="name" class="ellipsis grow"></b></div>
+  <div class="row"><span class="lbl">Trạng thái</span><span class="v grow" id="status"></span></div>
+  <div class="row"><span class="lbl">Kích thước</span><span class="v grow" id="size"></span></div>
+  <div class="row"><span class="lbl">Lưu tại</span><span class="v grow" id="path"></span></div>
+  <div class="row"><span class="lbl">Ngày thêm</span><span class="v grow" id="added"></span></div>
+  <div class="row"><span class="lbl">Trang nguồn</span><span class="v grow" id="referer"></span></div>
+  <div class="row"><span class="lbl">Địa chỉ (URL)</span><input id="url" type="text" class="grow" spellcheck="false"></div>
+  <div class="row"><span class="lbl">Mô tả</span><input id="desc" type="text" class="grow"></div>
+  <div class="buttons"><button id="ok" class="default">Đồng ý</button><button id="cancel">Hủy</button></div>
+</div>
+<script src="common.js"></script>
+<script>
+  const id = ARGS.id;
+  (async () => {
+    await applyTheme();
+    const t = await invoke("get_task", { id });
+    if (!t) return closeSelf();
+    $("#icon").innerHTML = fileIcon(t.category, t.status).replace('class="icon"', 'width="32" height="32"');
+    $("#name").textContent = t.fileName;
+    $("#status").textContent = t.status === "error" ? `Lỗi: ${t.error || ""}` : statusText(t) || "Chưa tải";
+    $("#size").textContent = t.size ? `${fmtSize(t.size)} (${t.size.toLocaleString("vi-VN")} byte)` : "Không rõ";
+    $("#path").textContent = `${t.saveDir}\\${t.fileName}`;
+    $("#added").textContent = fmtDate(t.addedAt);
+    $("#referer").textContent = t.referer || "—";
+    $("#url").value = t.url;
+    $("#desc").value = t.description || "";
+  })();
+  $("#cancel").onclick = closeSelf;
+  $("#ok").onclick = async () => {
+    await invoke("set_description", { id, description: $("#desc").value, url: $("#url").value });
+    closeSelf();
+  };
+</script>
+</body></html>

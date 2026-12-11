@@ -29,6 +29,11 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
+    /// The download address is no longer valid (expired token / session, file replaced).
+    pub fn is_link_expired(&self) -> bool {
+        matches!(self, Error::Status(401 | 403 | 404 | 410) | Error::RemoteChanged)
+    }
+
     /// Errors that are worth retrying on another connection attempt.
     pub fn is_transient(&self) -> bool {
         match self {

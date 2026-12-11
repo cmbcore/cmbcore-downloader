@@ -116,6 +116,20 @@ Registry (HKCU, default value = đường dẫn file json):
 
 `cmb-app.exe --register-host` cũng tự ghi các key này (để dev không cần installer).
 
+## 6b. Trạng thái hiện tại (2026-12-11)
+
+| Phase | Trạng thái |
+|---|---|
+| P0 Workspace, test server | ✅ (lưu trữ dùng JSON thay cho SQLite: đơn giản, không cần C compiler) |
+| P1 Core engine | ✅ đa segment + dynamic split, resume qua restart, retry, limiter chung và từng file, hàng đợi; 18 test |
+| P2 proto / ipc / host | ✅ đã kiểm tra end-to-end host ↔ pipe ↔ app |
+| P3 App Tauri | ✅ cửa sổ chính, menu, tray, mọi hộp thoại, 5 theme màu |
+| P4 Extension | ✅ đã viết (bắt download, menu chuột phải, Alt-bỏ qua, tải tất cả link); **chưa thử trên Chrome thật** |
+| P5 Video | 🟡 HLS + AES-128 + ffmpeg; DASH chưa có |
+| P6 | 🟡 scheduler, clipboard, batch, export/import xong; Site Grabber, FTP, i18n tiếng Anh chưa |
+| P7 | 🟡 script build/cài đặt per-user; chưa có NSIS, updater, ký code |
+| Làm mới link hết hạn | ✅ phát hiện 401/403/404/410 hoặc file đã đổi → hộp thoại → mở trang nguồn → extension bắt link + cookie mới → tải tiếp |
+
 ## 7. Lộ trình
 
 | Phase | Nội dung | Tiêu chí xong |

@@ -1,0 +1,204 @@
+//! All windows of the app. Every dialog is its own native window (like the classic
+//! download manager UI): main list, Download File Info, progress, options...
+
+use crate::AppState;
+use cmb_proto::DownloadRequest;
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU64, Ordering};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+
+static SEQ: AtomicU64 = AtomicU64::new(1);
+
+pub struct Spec<'a> {
+    pub label: String,
+    pub page: &'a str,
+    pub title: String,
+    pub size: (f64, f64),
+    pub resizable: bool,
+    pub args: Value,
+}
+
+/// Open (or focus) a window. Arguments are injected as `window.__ARGS__`.
+pub fn open(app: &AppHandle, spec: Spec) -> Option<WebviewWindow> {
+    if let Some(w) = app.get_webview_window(&spec.label) {
+        let _ = w.emit("args", &spec.args);
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Some(w);
+    }
+    let init = format!("window.__ARGS__ = {};", spec.args);
+    let mut b = WebviewWindowBuilder::new(app, &spec.label, WebviewUrl::App(spec.page.into()))
+        .title(&spec.title)
+        .inner_size(spec.size.0, spec.size.1)
+        .resizable(spec.resizable)
+        .maximizable(spec.resizable)
+        .center()
+        .focused(true)
+        .initialization_script(&init);
+    if let Some(icon) = app.default_window_icon() {
+        b = b.icon(icon.clone()).ok()?;
+    }
+    match b.build() {
+        Ok(w) => Some(w),
+        Err(e) => {
+            tracing::error!("open window {}: {e}", spec.label);
+            None
+        }
+    }
+}
+
+pub fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return;
+    }
+    let menu = crate::menu::main_menu(app).ok();
+    let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("CMBCore Downloader")
+        .inner_size(980.0, 600.0)
+        .min_inner_size(640.0, 360.0)
+        .disable_drag_drop_handler()
+        .center()
+        .initialization_script("window.__ARGS__ = {};");
+    if let Some(m) = menu {
+        b = b.menu(m);
+    }
+    if let Some(icon) = app.default_window_icon() {
+        b = match b.icon(icon.clone()) {
+            Ok(bb) => bb,
+            Err(e) => {
+                tracing::error!("main window icon: {e}");
+                return;
+            }
+        };
+    }
+    match b.build() {
+        Ok(w) => {
+            let app2 = app.clone();
+            let w2 = w.clone();
+            w.on_window_event(move |e| {
+                if let WindowEvent::CloseRequested { api, .. } = e {
+                    // Closing the main window keeps the app in the tray.
+                    if app2.state::<AppState>().mgr.settings().minimize_to_tray {
+                        api.prevent_close();
+                        let _ = w2.hide();
+                    }
+                }
+            });
+        }
+        Err(e) => tracing::error!("main window: {e}"),
+    }
+}
+
+pub fn open_add_url(app: &AppHandle, url: Option<String>) {
+    open(app, Spec {
+        label: "addurl".into(),
+        page: "addurl.html",
+        title: "Nhập địa chỉ mới để tải".into(),
+        size: (520.0, 210.0),
+        resizable: false,
+        args: json!({ "url": url }),
+    });
+}
+
+pub fn open_file_info(app: &AppHandle, req: DownloadRequest) {
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    open(app, Spec {
+        label: format!("fileinfo-{n}"),
+        page: "fileinfo.html",
+        title: "Thông tin tập tin tải về".into(),
+        size: (600.0, 300.0),
+        resizable: false,
+        args: serde_json::to_value(req).unwrap_or_default(),
+    });
+}
+
+pub fn open_progress(app: &AppHandle, id: u64) {
+    let name = app.state::<AppState>().mgr.task(id).map(|t| t.file_name).unwrap_or_default();
+    open(app, Spec {
+        label: format!("progress-{id}"),
+        page: "progress.html",
+        title: name,
+        size: (520.0, 400.0),
+        resizable: false,
+        args: json!({ "id": id }),
+    });
+}
+
+pub fn open_properties(app: &AppHandle, id: u64) {
+    open(app, Spec {
+        label: format!("props-{id}"),
+        page: "properties.html",
+        title: "Thuộc tính".into(),
+        size: (540.0, 360.0),
+        resizable: false,
+        args: json!({ "id": id }),
+    });
+}
+
+pub fn open_options(app: &AppHandle, tab: Option<&str>) {
+    open(app, Spec {
+        label: "options".into(),
+        page: "options.html",
+        title: "Tùy chọn CMBCore Downloader".into(),
+        size: (620.0, 500.0),
+        resizable: false,
+        args: json!({ "tab": tab }),
+    });
+}
+
+pub fn open_scheduler(app: &AppHandle) {
+    open(app, Spec {
+        label: "scheduler".into(),
+        page: "scheduler.html",
+        title: "Lập lịch".into(),
+        size: (560.0, 470.0),
+        resizable: false,
+        args: json!({}),
+    });
+}
+
+pub fn open_batch(app: &AppHandle, items: Vec<DownloadRequest>, referer: Option<String>, mode: &str) {
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    open(app, Spec {
+        label: format!("batch-{n}"),
+        page: "batch.html",
+        title: if mode == "pattern" { "Thêm tải hàng loạt".into() } else { "Tải tất cả liên kết".into() },
+        size: (760.0, 520.0),
+        resizable: true,
+        args: json!({ "items": items, "referer": referer, "mode": mode }),
+    });
+}
+
+pub fn open_refresh(app: &AppHandle, id: u64) {
+    open(app, Spec {
+        label: format!("refresh-{id}"),
+        page: "refresh.html",
+        title: "Liên kết tải đã hết hạn".into(),
+        size: (560.0, 330.0),
+        resizable: false,
+        args: json!({ "id": id }),
+    });
+}
+
+pub fn open_about(app: &AppHandle) {
+    open(app, Spec {
+        label: "about".into(),
+        page: "about.html",
+        title: "Giới thiệu CMBCore Downloader".into(),
+        size: (440.0, 300.0),
+        resizable: false,
+        args: json!({ "version": env!("CARGO_PKG_VERSION") }),
+    });
+}
+
+/// A download finished: show the "Download complete" dialog if wanted.
+pub fn on_completed(app: &AppHandle, id: u64) {
+    let show = app.state::<AppState>().mgr.settings().show_complete_dialog;
+    if app.get_webview_window(&format!("progress-{id}")).is_some() || show {
+        open_progress(app, id);
+    }
+}
