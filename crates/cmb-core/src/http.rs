@@ -1,0 +1,124 @@
+use crate::error::{Error, Result};
+use crate::task::Task;
+use crate::util;
+use reqwest::header::{self, HeaderMap, HeaderName, HeaderValue};
+use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use serde::Serialize;
+use std::time::Duration;
+
+pub fn build_client(connect_timeout: Duration) -> Client {
+    Client::builder()
+        .connect_timeout(connect_timeout)
+        .redirect(reqwest::redirect::Policy::limited(15))
+        .tcp_keepalive(Duration::from_secs(30))
+        .pool_max_idle_per_host(32)
+        .danger_accept_invalid_certs(false)
+        .build()
+        .expect("http client")
+}
+
+/// Request parameters taken from a task (cookies, referer, user agent...).
+#[derive(Debug, Clone, Default)]
+pub struct ReqParams {
+    pub referer: Option<String>,
+    pub cookies: Option<String>,
+    pub user_agent: String,
+    pub headers: Vec<(String, String)>,
+}
+
+impl ReqParams {
+    pub fn from_task(t: &Task, default_ua: &str) -> Self {
+        Self {
+            referer: t.referer.clone(),
+            cookies: t.cookies.clone(),
+            user_agent: t.user_agent.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| default_ua.to_string()),
+            headers: t.headers.clone(),
+        }
+    }
+
+    pub fn get(&self, client: &Client, url: &str) -> RequestBuilder {
+        let mut h = HeaderMap::new();
+        if let Ok(v) = HeaderValue::from_str(&self.user_agent) {
+            h.insert(header::USER_AGENT, v);
+        }
+        h.insert(header::ACCEPT, HeaderValue::from_static("*/*"));
+        h.insert(header::ACCEPT_ENCODING, HeaderValue::from_static("identity"));
+        if let Some(r) = self.referer.as_deref().filter(|s| !s.is_empty()) {
+            if let Ok(v) = HeaderValue::from_str(r) {
+                h.insert(header::REFERER, v);
+            }
+        }
+        if let Some(c) = self.cookies.as_deref().filter(|s| !s.is_empty()) {
+            if let Ok(v) = HeaderValue::from_str(c) {
+                h.insert(header::COOKIE, v);
+            }
+        }
+        for (k, v) in &self.headers {
+            if let (Ok(k), Ok(v)) = (HeaderName::from_bytes(k.as_bytes()), HeaderValue::from_str(v)) {
+                h.insert(k, v);
+            }
+        }
+        client.get(url).headers(h)
+    }
+
+    pub fn get_range(&self, client: &Client, url: &str, start: u64, end_inclusive: Option<u64>) -> RequestBuilder {
+        let range = match end_inclusive {
+            Some(e) => format!("bytes={start}-{e}"),
+            None => format!("bytes={start}-"),
+        };
+        self.get(client, url).header(header::RANGE, range)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeInfo {
+    pub final_url: String,
+    pub size: Option<u64>,
+    pub resumable: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub file_name: Option<String>,
+    pub mime: Option<String>,
+}
+
+fn header_str(resp: &Response, name: header::HeaderName) -> Option<String> {
+    resp.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string)
+}
+
+/// Parse `bytes 0-0/12345` -> 12345
+pub fn total_from_content_range(v: &str) -> Option<u64> {
+    v.rsplit('/').next()?.trim().parse().ok()
+}
+
+/// Ask the server about the file with a `Range: bytes=0-` GET and drop the body.
+pub async fn probe(client: &Client, url: &str, params: &ReqParams) -> Result<ProbeInfo> {
+    let resp = params.get_range(client, url, 0, None).send().await?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(Error::Status(status.as_u16()));
+    }
+    let resumable = status == StatusCode::PARTIAL_CONTENT;
+    let size = if resumable {
+        header_str(&resp, header::CONTENT_RANGE).and_then(|v| total_from_content_range(&v))
+    } else {
+        resp.content_length()
+    };
+    let final_url = resp.url().to_string();
+    let file_name = header_str(&resp, header::CONTENT_DISPOSITION)
+        .and_then(|v| util::filename_from_content_disposition(&v))
+        .or_else(|| util::filename_from_url(&final_url))
+        .or_else(|| util::filename_from_url(url));
+    let mime = header_str(&resp, header::CONTENT_TYPE).map(|m| m.split(';').next().unwrap_or("").trim().to_string());
+    let info = ProbeInfo {
+        final_url,
+        size,
+        resumable: resumable && size.is_some(),
+        etag: header_str(&resp, header::ETAG),
+        last_modified: header_str(&resp, header::LAST_MODIFIED),
+        file_name,
+        mime,
+    };
+    drop(resp);
+    Ok(info)
+}

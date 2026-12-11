@@ -1,0 +1,4 @@
+[package]
+name = "cmb-app"
+version.workspace = true
+edition.workspace = true

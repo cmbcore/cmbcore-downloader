@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cmb-proto",
+    "crates/cmb-core",
+    "crates/cmb-ipc",
+    "crates/cmb-host",
+    "crates/cmb-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+cmb-proto = { path = "crates/cmb-proto" }
+cmb-core = { path = "crates/cmb-core" }
+cmb-ipc = { path = "crates/cmb-ipc" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "http2", "stream", "socks"] }
+url = "2"
+percent-encoding = "2"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+panic = "abort"

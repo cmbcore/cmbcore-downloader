@@ -1,0 +1,14 @@
+[package]
+name = "cmb-host"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "cmb-host"
+path = "src/main.rs"
+
+[dependencies]
+cmb-proto.workspace = true
+cmb-ipc.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

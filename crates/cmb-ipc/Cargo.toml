@@ -1,0 +1,10 @@
+[package]
+name = "cmb-ipc"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cmb-proto.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
