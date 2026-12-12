@@ -86,6 +86,12 @@ fn main() {
             if let Err(e) = register::register() {
                 tracing::warn!("register native host: {e}");
             }
+            // Keep the Run entry in sync with the setting and the current exe path
+            // (the app may have been moved or reinstalled elsewhere).
+            let autostart = handle.state::<AppState>().mgr.settings().start_with_windows;
+            if let Err(e) = register::set_autostart(autostart) {
+                tracing::warn!("sync autostart: {e}");
+            }
             services::start(&handle);
             notify::start_status_ticker(handle.clone());
             services::handle_cli_urls(&handle, &std::env::args().collect::<Vec<_>>());
