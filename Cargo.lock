@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "cmb-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "chrono",
@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "cmb-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "bytes",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "cmb-host"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cmb-ipc",
  "cmb-proto",
@@ -622,7 +622,7 @@ dependencies = [
 
 [[package]]
 name = "cmb-ipc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cmb-proto",
  "serde_json",
@@ -632,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "cmb-proto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",

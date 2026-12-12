@@ -11,7 +11,12 @@ Ký hiệu: ✅ đã xong · ⏸ hoãn · ⬜ chưa làm.
 | ✅ | Giới hạn tốc độ chung + từng file (áp dụng ngay) | |
 | ✅ | Làm mới địa chỉ tải khi link hết hạn | tự phát hiện 401/403/404/410/file đổi |
 | ✅ | Tải video HLS (m3u8, AES-128) | ghép MP4 bằng ffmpeg |
+| ✅ | HLS có âm thanh tách riêng (`EXT-X-MEDIA`), segment fMP4, chọn chất lượng | tải hình + tiếng rồi ghép (kiểu FPT Play) |
+| ✅ | Bóc segment ngụy trang thành ảnh (PNG/JPEG/GIF, chunk riêng, XOR) | trang lưu video trên CDN ảnh |
+| ✅ | Bỏ đoạn quảng cáo chèn giữa HLS (`EXT-X-DISCONTINUITY` từ nguồn khác) | |
 | ✅ | Tải video DASH (.mpd) | video + audio, ghép bằng ffmpeg |
+| ✅ | YouTube và >1000 trang qua yt-dlp | yt-dlp phân giải link, lõi CMBCore tải chia đoạn đa kết nối, tạm dừng/tải tiếp; luồng khác (HLS...) để yt-dlp tự tải |
+| ✅ | yt-dlp tự tải về và tự cập nhật ngầm | `%APPDATA%\CMBCore Downloader\tools`, `-U` tối đa 1 lần/ngày, cập nhật ngay khi gặp lỗi trích xuất |
 | ✅ | Giao thức FTP (tải tiếp bằng REST, đa kết nối) | |
 | ✅ | Proxy: hệ thống / HTTP / SOCKS5, có xác thực | |
 | ✅ | Đăng nhập theo trang (Site logins: mẫu URL → user/pass) | Basic auth |
@@ -65,7 +70,11 @@ Ký hiệu: ✅ đã xong · ⏸ hoãn · ⬜ chưa làm.
 |---|---|---|
 | ✅ | Bắt tải xuống theo kiểu file, Alt để bỏ qua, danh sách trang loại trừ | |
 | ✅ | Menu chuột phải: tải link / tải tất cả / tải link đã chọn / tải video | |
-| ✅ | Phát hiện video + nút "Tải video này" | HLS + file trực tiếp |
+| ✅ | Phát hiện video + nút "Tải video này" | HLS + file trực tiếp, menu chọn chất lượng |
+| ✅ | YouTube: menu chất lượng 2160p…144p, chỉ âm thanh | đọc định dạng từ player, tải bằng yt-dlp |
+| ✅ | Đọc playlist player đang phát (hls.js, blob:) | trang mã hóa playlist vẫn bắt được |
+| ✅ | Bỏ qua video quảng cáo, playlist phụ đề | |
+| ✅ | "Tải trang này bằng yt-dlp" kèm cookie của trang | khi không bắt được luồng nào |
 | ✅ | Mang theo cookie, referer, user-agent | |
 | ✅ | Bỏ qua địa chỉ theo mẫu (ví dụ `*.update.microsoft.com/*`) | |
 

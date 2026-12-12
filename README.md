@@ -6,7 +6,7 @@
 
 **Fast, open-source download manager for Windows, built with Rust.**
 
-Multi-connection downloads · Resume · Queues and scheduler · HLS/DASH video capture · Browser integration
+Multi-connection downloads · Resume · Queues and scheduler · YouTube and streaming video capture · Browser integration
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](#installation)
@@ -31,7 +31,7 @@ Multi-connection downloads · Resume · Queues and scheduler · HLS/DASH video c
 
 ## About
 
-CMBCore Downloader splits each file into multiple connections with dynamic segmentation, so downloads stay fast and resume after a restart or a dropped connection. A companion extension for Chrome and Edge captures downloads and streaming video in the browser and hands them to the app.
+CMBCore Downloader splits each file into multiple connections with dynamic segmentation, so downloads stay fast and resume after a restart or a dropped connection. A companion extension for Chrome and Edge captures downloads and streaming video in the browser and hands them to the app. YouTube and many other video sites are handled through a bundled, self-updating [yt-dlp](https://github.com/yt-dlp/yt-dlp), with the actual transfer done by CMBCore's own multi-connection engine.
 
 > [!NOTE]
 > Inspired by the workflow of **Internet Download Manager (IDM)**: the familiar layout, categories, queues and browser capture, rebuilt from scratch as free, open-source software in Rust. CMBCore Downloader is an independent project and is not affiliated with or endorsed by Tonec Inc. "Internet Download Manager" and "IDM" are trademarks of their respective owner.
@@ -43,7 +43,9 @@ CMBCore Downloader splits each file into multiple connections with dynamic segme
 | ⚡ **Fast downloads** | 1–32 connections per file with dynamic segmentation, automatic retry with backoff, per-host connection limit |
 | ⏯️ **Pause and resume** | Continue where you stopped, even after closing the app or restarting Windows |
 | 🔗 **Expired-link refresh** | When a link expires (401/403/404/410 or a changed file), keep the downloaded part, reopen the source page and continue with the new link and cookies |
-| 🎬 **Video capture** | HLS (m3u8, AES-128) and DASH (video + audio) streams, merged to MP4 with ffmpeg; "Download this video" button on web pages |
+| 🎬 **Video capture** | "Download this video" button on web pages with a quality menu (1080p, 720p... audio only). HLS (m3u8, AES-128, fMP4, separate audio renditions) and DASH (video + audio), merged to MP4 with ffmpeg |
+| ▶️ **YouTube and video sites** | YouTube (2160p/1440p/1080p..., audio only) and 1000+ sites via yt-dlp: streams are resolved by yt-dlp and downloaded in segments over multiple connections, with pause/resume and fresh links on every start. yt-dlp is downloaded on first use and kept up to date in the background |
+| 🕵️ **Smart stream detection** | Reads the playlist the page's player actually plays (works when sites encrypt their playlist), unwraps segments disguised as images, skips pre-roll ads and ad breaks, ignores subtitle and trick-play playlists, recovers whole files from ranged requests (Facebook-style) |
 | 🌐 **Browser integration** | Chrome/Edge extension: capture by file type, Alt-click to bypass, context menus, skip list |
 | 🗂️ **Queues and scheduler** | Multiple queues with their own schedule, concurrency and order; exit, sleep, hibernate or shut down when done |
 | 🕸️ **Site Grabber** | Crawl a site to a chosen depth and pick the files to download |
@@ -77,8 +79,10 @@ CMBCore Downloader runs on Windows 10 and 11 (WebView2 is already included).
 
 **Tips**
 - Hold **Alt** while clicking a link to let the browser download it instead.
-- To grab a video, hover it and click **Download this video**, or use the extension popup.
-- For MP4 output from HLS, and to merge DASH audio and video, put `ffmpeg.exe` next to `cmb-app.exe`, on `PATH`, or set its path in **Options**.
+- To grab a video, hover it and click **Download this video**, or use the extension popup. When no stream is detected, **Download this page with yt-dlp** sends the page (with its cookies) to yt-dlp.
+- For MP4 output from HLS, and to merge audio and video (DASH, HLS with separate audio, YouTube), put `ffmpeg.exe` next to `cmb-app.exe`, on `PATH`, or set its path in **Options**.
+- yt-dlp is managed automatically in `%APPDATA%\CMBCore Downloader\tools`; to use your own copy, set its path in **Options → General**.
+- After updating the extension, click **Reload** in `chrome://extensions` and refresh the open video tabs.
 
 Command line:
 
@@ -112,6 +116,9 @@ cmb-host.exe   native messaging host "com.cmbcore.downloader"
    │  named pipe \\.\pipe\com.cmbcore.downloader
    ▼
 cmb-app.exe    Tauri v2 app: UI, tray and download engine
+   │  resolves video pages (YouTube...), self-updated
+   ▼
+yt-dlp.exe     stream addresses → downloaded by the CMBCore engine, merged by ffmpeg
 ```
 
 | Path | Contents |
@@ -132,8 +139,9 @@ Translations live in `crates/cmb-app/ui/locales/<code>.json` (keys are the Vietn
 
 ## Limitations
 
-- DRM-protected streams (Widevine, PlayReady, SAMPLE-AES) are not supported, by design.
+- DRM-protected streams (Widevine, PlayReady, SAMPLE-AES) are not supported, by design. This includes paid content on many streaming services.
 - Live streams are not supported yet.
+- Sites that require a login need you to be signed in in the browser; the extension passes the page's cookies to the app (never for YouTube).
 
 ## Contributing
 
