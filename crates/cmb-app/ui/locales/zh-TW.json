@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "暫不支援 {0} 協議",
  "Hãy dừng tải trước khi đổi tên": "請先停止下載再重新命名",
  "đường dẫn không hợp lệ": "路徑無效",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "合併 DASH 影片和音訊需要 ffmpeg（選項 → 一般 → ffmpeg）",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "合併影片和音訊需要 ffmpeg（選項 → 一般 → ffmpeg）",
  "Hàng đợi chính": "主佇列",
  "Chung": "一般",
  "CN": "日",

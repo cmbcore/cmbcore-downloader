@@ -18,13 +18,69 @@ pub struct Spec<'a> {
     pub args: Value,
 }
 
+/// Put a window in front of everything and give it the keyboard, like IDM's dialogs.
+///
+/// Windows refuses `SetForegroundWindow` to a background process (the download comes
+/// from the browser, which has the focus) and only flashes the taskbar button. Joining
+/// the input queue of the current foreground thread lifts that restriction; a short
+/// "topmost" toggle makes sure the window is at least on top when focus is still refused.
+#[cfg(windows)]
+pub fn bring_to_front(w: &WebviewWindow) {
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{keybd_event, SetFocus, KEYEVENTF_KEYUP, VK_MENU};
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    let _ = w.show();
+    let _ = w.unminimize();
+    let Ok(h) = w.hwnd() else { return };
+    let hwnd = h.0 as windows_sys::Win32::Foundation::HWND;
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg == hwnd {
+            return;
+        }
+        let me = GetCurrentThreadId();
+        let other = if fg.is_null() { 0 } else { GetWindowThreadProcessId(fg, std::ptr::null_mut()) };
+        let attached = other != 0 && other != me && AttachThreadInput(me, other, 1) != 0;
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        BringWindowToTop(hwnd);
+        if SetForegroundWindow(hwnd) == 0 {
+            // A key event counts as user input and unlocks the foreground switch.
+            keybd_event(VK_MENU as u8, 0, 0, 0);
+            keybd_event(VK_MENU as u8, 0, KEYEVENTF_KEYUP, 0);
+            SetForegroundWindow(hwnd);
+        }
+        SetFocus(hwnd);
+        if attached {
+            AttachThreadInput(me, other, 0);
+        }
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn bring_to_front(w: &WebviewWindow) {
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
+/// Bring a window to the front from the UI thread, now and once more after the webview
+/// has painted (a freshly built window may not be visible yet).
+fn front_later(w: &WebviewWindow) {
+    let w2 = w.clone();
+    let _ = w.run_on_main_thread(move || bring_to_front(&w2));
+    let w3 = w.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let w4 = w3.clone();
+        let _ = w3.run_on_main_thread(move || bring_to_front(&w4));
+    });
+}
+
 /// Open (or focus) a window. Arguments are injected as `window.__ARGS__`.
 pub fn open(app: &AppHandle, spec: Spec) -> Option<WebviewWindow> {
     if let Some(w) = app.get_webview_window(&spec.label) {
         let _ = w.emit("args", &spec.args);
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
+        front_later(&w);
         return Some(w);
     }
     let init = format!("{}window.__ARGS__ = {};", crate::i18n::init_script(), spec.args);
@@ -40,7 +96,10 @@ pub fn open(app: &AppHandle, spec: Spec) -> Option<WebviewWindow> {
         b = b.icon(icon.clone()).ok()?;
     }
     match b.build() {
-        Ok(w) => Some(w),
+        Ok(w) => {
+            front_later(&w);
+            Some(w)
+        }
         Err(e) => {
             tracing::error!("open window {}: {e}", spec.label);
             None
@@ -50,9 +109,7 @@ pub fn open(app: &AppHandle, spec: Spec) -> Option<WebviewWindow> {
 
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
+        front_later(&w);
         return;
     }
     let menu = crate::menu::main_menu(app).ok();

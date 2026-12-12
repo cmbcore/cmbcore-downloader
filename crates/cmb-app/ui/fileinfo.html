@@ -156,7 +156,7 @@
     try {
       await invoke("add_download", {
         req: {
-          url: $("#url").value.trim(), kind: ["hls", "dash", "ytdlp"].includes(req.kind) ? req.kind : "file", format: req.format || null, fileName: n, saveDir: d,
+          url: $("#url").value.trim(), kind: ["hls", "dash", "ytdlp"].includes(req.kind) ? req.kind : "file", format: req.format || null, playlist: req.playlist || null, fileName: n, saveDir: d,
           description: $("#desc").value, referer: req.referer || null, cookies: req.cookies || null, userAgent: req.userAgent || null,
           headers: Object.entries(req.headers || {}), size: probed?.size ?? req.size ?? null, mime: probed?.mime ?? req.mime ?? null,
           start, queue: start ? null : queue || "main",

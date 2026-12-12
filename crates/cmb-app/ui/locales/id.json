@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "protokol {0} belum didukung",
  "Hãy dừng tải trước khi đổi tên": "Hentikan unduhan sebelum mengganti nama",
  "đường dẫn không hợp lệ": "jalur tidak valid",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "ffmpeg diperlukan untuk menggabungkan video dan audio DASH (Opsi → Umum → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "ffmpeg diperlukan untuk menggabungkan video dan audio (Opsi → Umum → ffmpeg)",
  "Hàng đợi chính": "Antrean utama",
  "Chung": "Umum",
  "CN": "Min",

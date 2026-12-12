@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "{0} プロトコルにはまだ対応していません",
  "Hãy dừng tải trước khi đổi tên": "名前を変更する前にダウンロードを停止してください",
  "đường dẫn không hợp lệ": "パスが無効です",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "DASH の動画と音声の結合には ffmpeg が必要です（オプション → 全般 → ffmpeg）",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "動画と音声の結合には ffmpeg が必要です（オプション → 全般 → ffmpeg）",
  "Hàng đợi chính": "メイン キュー",
  "Chung": "全般",
  "CN": "日",

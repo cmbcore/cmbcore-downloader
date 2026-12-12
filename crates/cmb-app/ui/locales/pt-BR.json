@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "o protocolo {0} ainda não é suportado",
  "Hãy dừng tải trước khi đổi tên": "Pare o download antes de renomear",
  "đường dẫn không hợp lệ": "caminho inválido",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "É preciso o ffmpeg para juntar vídeo e áudio DASH (Opções → Geral → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "É preciso o ffmpeg para juntar vídeo e áudio (Opções → Geral → ffmpeg)",
  "Hàng đợi chính": "Fila principal",
  "Chung": "Geral",
  "CN": "Dom",

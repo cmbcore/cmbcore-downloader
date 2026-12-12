@@ -124,14 +124,14 @@ function blacklisted(url) {
 }
 const safeTitle = (t) => (t || "video").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 150) || "video";
 
-async function sendDownload({ url, referer, filename, size, mime, kind, pageTitle, silent, format }) {
+async function sendDownload({ url, referer, filename, size, mime, kind, pageTitle, silent, format, playlist }) {
   return send({
     type: "download", url, kind: kind || "file", referer: referer || null,
     // yt-dlp fetches YouTube itself: that session is never handed over. Other sites get
     // the page's cookies (videos behind a login).
     cookies: kind === "ytdlp" && isYouTube(url) ? null : await cookiesFor(url),
     userAgent: navigator.userAgent, filename: filename || null, size: size > 0 ? size : null, mime: mime || null,
-    pageTitle: pageTitle || null, silent: !!silent, format: format || null,
+    pageTitle: pageTitle || null, silent: !!silent, format: format || null, playlist: playlist || null,
   });
 }
 
@@ -193,7 +193,18 @@ if (chrome.downloads.onDeterminingFilename) {
 
 // ------------------------------------------------------------------ context menus
 
+// After an install, update or reload, put the content script into the tabs that are
+// already open (the old copies there are disconnected and remove themselves).
+async function injectIntoOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] }).catch(() => []);
+  for (const t of tabs) {
+    chrome.scripting.insertCSS({ target: { tabId: t.id, allFrames: true }, files: ["content.css"] }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ["content.js"] }).catch(() => {});
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
+  injectIntoOpenTabs();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: "cmb-link", title: chrome.i18n.getMessage("menuLink"), contexts: ["link"] });
     chrome.contextMenus.create({ id: "cmb-media", title: chrome.i18n.getMessage("menuMedia"), contexts: ["video", "audio"] });
@@ -223,7 +234,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (isYouTube(info.pageUrl || tab?.url) || isYouTube(info.frameUrl)) {
       const { options, info: yt } = await youTubeOptions(tab.id, info.frameId || 0, null);
       if (options.length) downloadYouTube(yt, options[0], tab);
-    } else if (/^https?:/i.test(src)) {
+    } else if (/^https?:/i.test(src) && !isAd(src)) {
       sendDownload({ url: src, referer: info.pageUrl, filename: nameFromUrl(src) || `${safeTitle(tab?.title)}.mp4` });
     } else {
       // blob: source (MSE player): the best stream detected for this tab, else yt-dlp.
@@ -285,6 +296,8 @@ function totalSize(h, status) {
   return status === 206 ? 0 : parseInt(h("content-length"), 10) || 0;
 }
 
+const playlistKey = (u) => u.split(/[?#]/)[0];
+
 function addMedia(tabId, item) {
   const list = media.get(tabId) || [];
   const same = list.find((m) => m.key === item.key);
@@ -292,21 +305,37 @@ function addMedia(tabId, item) {
     if (item.size > same.size) same.size = item.size;
     return;
   }
-  // Variant playlists of an already detected master playlist are not interesting.
-  if (item.kind === "hls" && list.some((m) => m.kind === "hls" && m.master) && /chunklist|index_\d|_\d+p|\/\d+\/[^/]*\.m3u8/i.test(item.url)) return;
+  // Playlists of an already detected master (qualities, audio, subtitles) are part of it.
+  if (item.kind === "hls" && list.some((m) => m.children?.has(playlistKey(item.url)))) return;
   list.unshift(item);
   media.set(tabId, list.slice(0, 40));
   chrome.tabs.sendMessage(tabId, { type: "mediaFound", count: list.length }).catch(() => {});
-  if (item.kind === "hls") inspectHls(tabId, item);
+  if (item.kind === "hls" && !item.playlist) inspectHls(tabId, item);
+}
+
+// Pre-roll / mid-roll commercials players fetch next to the programme (IMA, VAST, TVC...).
+const AD_URL = /(^|[./_-])(ads?|adv|advert\w*|tvc|vast|vmap|preroll|midroll|postroll|commercials?|quangcao)([./_?=-]|$)|doubleclick|googlesyndication|imasdk|adservice|adnxs|\/ad[sx]?\//i;
+function isAd(url) {
+  try {
+    const u = new URL(url);
+    return AD_URL.test(u.hostname) || AD_URL.test(u.pathname);
+  } catch {
+    return false;
+  }
 }
 
 function classify(d) {
   if (d.statusCode >= 400) return null;
+  if (isAd(d.url)) return null;
   const h = (n) => d.responseHeaders?.find((x) => x.name.toLowerCase() === n)?.value || "";
   const mime = h("content-type").split(";")[0].trim().toLowerCase();
   let path = "";
   try { path = new URL(d.url).pathname.toLowerCase(); } catch { return null; }
-  if (HLS_TYPES.includes(mime) || path.endsWith(".m3u8")) return { url: d.url, key: d.url, kind: "hls", mime, size: 0 };
+  if (HLS_TYPES.includes(mime) || path.endsWith(".m3u8")) {
+    // Subtitle, caption and trick-play playlists are not the video.
+    if (/\/(subtitles?|subs|captions?|cc|texts?|vtt|iframes?|trickplay|thumbnails?)\/|iframes?[^/]*\.m3u8$/.test(path)) return null;
+    return { url: d.url, key: d.url, kind: "hls", mime, size: 0 };
+  }
   if (mime === "application/dash+xml" || path.endsWith(".mpd")) return { url: d.url, key: d.url, kind: "dash", mime, size: 0 };
   if (SEGMENT_TYPES.includes(mime) || /\.(ts|m4s|cmfv|cmfa)$/.test(path)) return null; // pieces of a stream
   const isMedia = mime.startsWith("video/") || mime.startsWith("audio/");
@@ -338,15 +367,28 @@ chrome.webRequest.onHeadersReceived.addListener(
   ["responseHeaders"]
 );
 
-/// Read a master playlist to offer its qualities (1080p, 720p...) like IDM.
+/// Read a playlist like IDM does: a master playlist offers its qualities (1080p, 720p...)
+/// and swallows its own sub-playlists; a media playlist of subtitles is dropped.
 async function inspectHls(tabId, item) {
   try {
     const text = await (await fetch(item.url, { credentials: "include" })).text();
-    if (!text.includes("#EXT-X-STREAM-INF")) return; // a media playlist: nothing to choose
+    const lines = text.split(/\r?\n/).map((l) => l.trim());
+    const abs = (u) => { try { return new URL(u, item.url).toString(); } catch { return u; } };
+    const drop = () => media.set(tabId, (media.get(tabId) || []).filter((m) => m !== item));
+    if (!text.includes("#EXT-X-STREAM-INF")) {
+      const segs = lines.filter((l) => l && !l.startsWith("#"));
+      if (segs.length && segs.every((l) => /\.(vtt|webvtt|srt|ttml|dfxp)(\?|$)/i.test(l))) return drop();
+      item.duration = lines.reduce((a, l) => a + (+(/^#EXTINF:([\d.]+)/.exec(l)?.[1]) || 0), 0);
+      // Audio-only rendition: label it as such.
+      if (segs.length && /\/(audio|aac|mp4a)[^/]*\//i.test(item.url)) item.audio = true;
+      return;
+    }
     item.master = true;
-    // Separate audio renditions: only the master playlist gives video + audio together.
-    if (/#EXT-X-MEDIA:[^\n]*TYPE=AUDIO[^\n]*URI=/i.test(text)) return;
-    const lines = text.split(/\r?\n/);
+    const children = new Set();
+    for (const l of lines) {
+      const uri = /URI="([^"]+)"/.exec(l)?.[1];
+      if (uri && /^#EXT-X-(MEDIA|I-FRAME-STREAM-INF)/.test(l)) children.add(playlistKey(abs(uri)));
+    }
     const variants = [];
     for (let i = 0; i < lines.length; i++) {
       if (!lines[i].startsWith("#EXT-X-STREAM-INF")) continue;
@@ -354,8 +396,12 @@ async function inspectHls(tabId, item) {
       const bw = +(/[^-]BANDWIDTH=(\d+)/i.exec(lines[i])?.[1] || 0);
       const uri = lines.slice(i + 1).find((l) => l && !l.startsWith("#"));
       if (!uri) continue;
-      variants.push({ url: new URL(uri, item.url).toString(), height: res ? Math.min(+res[1], +res[2]) : 0, bandwidth: bw });
+      children.add(playlistKey(abs(uri)));
+      variants.push({ url: abs(uri), height: res ? +res[2] : 0, bandwidth: bw });
     }
+    item.children = children;
+    // Forget sub-playlists that were seen before the master.
+    media.set(tabId, (media.get(tabId) || []).filter((m) => m === item || !children.has(playlistKey(m.url))));
     variants.sort((a, b) => b.height - a.height || b.bandwidth - a.bandwidth);
     const seen = new Set();
     item.variants = variants.filter((v) => !seen.has(v.height || v.bandwidth) && seen.add(v.height || v.bandwidth));
@@ -369,17 +415,22 @@ function mediaChoices(list) {
     if (m.kind === "hls" && m.variants?.length) {
       for (const v of m.variants) {
         const q = v.height ? `${v.height}p` : `${Math.round(v.bandwidth / 1000)} kbps`;
-        out.push({ label: `HLS ${q}`, item: { ...m, url: v.url, variants: undefined } });
+        // The master is downloaded with the picked height, so that a separate audio
+        // rendition comes along; without a height, the variant itself.
+        const item = v.height ? { ...m, format: String(v.height) } : { ...m, url: v.url };
+        out.push({ label: `HLS ${q}`, item: { ...item, variants: undefined, children: undefined } });
       }
     } else {
       const ext = (m.mime || "video/mp4").split("/")[1].toUpperCase().replace(/^MP4$/, m.audio ? "M4A" : "MP4");
-      const label = m.kind === "hls" ? "HLS (m3u8)" : m.kind === "dash" ? "DASH (mpd)" : m.audio ? `${chrome.i18n.getMessage("audioOnly")} ${ext}` : ext;
-      out.push({ label: `${label}${m.size ? fmtMB(m.size) : ""}`, item: m });
+      const hls = m.audio ? `${chrome.i18n.getMessage("audioOnly")} (HLS)` : m.height ? `HLS ${m.height}p` : "HLS (m3u8)";
+      const label = m.kind === "hls" ? hls : m.kind === "dash" ? "DASH (mpd)" : m.audio ? `${chrome.i18n.getMessage("audioOnly")} ${ext}` : ext;
+      const extra = m.duration ? ` – ${fmtDuration(m.duration)}` : m.size ? fmtMB(m.size) : "";
+      out.push({ label: `${label}${extra}`, item: m });
     }
   }
-  // Streams first, then whole files by size.
-  const rank = (c) => (c.item.kind === "file" ? 1 : 0);
-  return out.sort((a, b) => rank(a) - rank(b) || (b.item.size || 0) - (a.item.size || 0));
+  // What the player plays first (longest), then other streams, then whole files by size.
+  const rank = (c) => (c.item.player ? 0 : c.item.kind === "file" ? 2 : 1);
+  return out.sort((a, b) => rank(a) - rank(b) || (b.item.duration || 0) - (a.item.duration || 0) || (b.item.size || 0) - (a.item.size || 0));
 }
 
 chrome.tabs.onUpdated.addListener((tabId, change) => {
@@ -388,10 +439,16 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 });
 chrome.tabs.onRemoved.addListener((tabId) => media.delete(tabId));
 
+function fmtDuration(s) {
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(sec).padStart(2, "0")}`;
+}
+
 function downloadMedia(m, tab) {
   const title = safeTitle(tab?.title);
   const name = m.kind === "hls" || m.kind === "dash" ? `${title}.mp4` : nameFromUrl(m.url) || `${title}.${(m.mime || "video/mp4").split("/")[1] || "mp4"}`;
-  return sendDownload({ url: m.url, kind: m.kind, referer: tab?.url, filename: name, size: m.size, mime: m.mime, pageTitle: tab?.title });
+  return sendDownload({ url: m.url, kind: m.kind, referer: m.referer || tab?.url, filename: name, size: m.size, mime: m.mime, pageTitle: tab?.title, playlist: m.playlist, format: m.format });
 }
 
 // ------------------------------------------------------------------ YouTube (downloaded by the app with yt-dlp)
@@ -483,9 +540,27 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case "downloadMedia":
       chrome.tabs.get(msg.tabId ?? tab?.id).then((t) => downloadMedia(msg.item, t)).then((ok) => reply({ ok }));
       return true;
+    case "hlsParsed": {
+      // A media playlist as the page's player decoded it (encrypted/obfuscated playlists).
+      const i = msg.info || {};
+      if (!tab || !i.playlist || i.live || isAd(i.url) || isAd(i.firstSegment || "")) break;
+      const list = media.get(tab.id) || [];
+      const same = list.find((m) => m.key === i.url || (m.kind === "hls" && m.url === i.url) || (i.firstSegment && m.firstSegment === i.firstSegment));
+      if (same) {
+        same.playlist = i.playlist;
+        same.height = same.height || i.height;
+        same.duration = i.duration;
+        break;
+      }
+      addMedia(tab.id, {
+        url: i.url, key: i.url, kind: "hls", mime: "application/vnd.apple.mpegurl", size: 0, time: Date.now(),
+        playlist: i.playlist, height: i.height, duration: i.duration, referer: msg.frameUrl, player: true, firstSegment: i.firstSegment,
+      });
+      break;
+    }
     case "mediaMenu": {
       const list = media.get(tab?.id) || [];
-      reply({ choices: mediaChoices(list).slice(0, 15) });
+      reply({ choices: mediaChoices(list).slice(0, 15), srcIsAd: !!msg.src && isAd(msg.src) });
       break;
     }
     case "ytdlpPage": {

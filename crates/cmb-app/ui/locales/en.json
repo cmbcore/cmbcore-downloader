@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "protocol {0} is not supported yet",
  "Hãy dừng tải trước khi đổi tên": "Stop the download before renaming",
  "đường dẫn không hợp lệ": "invalid path",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "ffmpeg is required to merge DASH video and audio (Options → General → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "ffmpeg is required to merge video and audio (Options → General → ffmpeg)",
  "Hàng đợi chính": "Main queue",
  "Chung": "General",
  "CN": "Sun",

@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "el protocolo {0} aún no es compatible",
  "Hãy dừng tải trước khi đổi tên": "Detenga la descarga antes de cambiarle el nombre",
  "đường dẫn không hợp lệ": "ruta no válida",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "Se necesita ffmpeg para unir el vídeo y el audio DASH (Opciones → General → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "Se necesita ffmpeg para unir el vídeo y el audio (Opciones → General → ffmpeg)",
  "Hàng đợi chính": "Cola principal",
  "Chung": "General",
  "CN": "Do",

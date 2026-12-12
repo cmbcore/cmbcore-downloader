@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "Protokoll {0} wird noch nicht unterstützt",
  "Hãy dừng tải trước khi đổi tên": "Download vor dem Umbenennen stoppen",
  "đường dẫn không hợp lệ": "ungültiger Pfad",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "Zum Zusammenfügen von DASH-Video und -Audio wird ffmpeg benötigt (Optionen → Allgemein → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "Zum Zusammenfügen von Video und Audio wird ffmpeg benötigt (Optionen → Allgemein → ffmpeg)",
  "Hàng đợi chính": "Hauptwarteschlange",
  "Chung": "Allgemein",
  "CN": "So",

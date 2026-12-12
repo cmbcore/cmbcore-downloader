@@ -205,6 +205,7 @@ pub fn add_request_from(req: &DownloadRequest, start: bool) -> AddRequest {
         size: req.size,
         mime: req.mime.clone(),
         format: req.format.clone(),
+        playlist: req.playlist.clone(),
         start,
         ..Default::default()
     }

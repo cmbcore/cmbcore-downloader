@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "ยังไม่รองรับโพรโทคอล {0}",
  "Hãy dừng tải trước khi đổi tên": "โปรดหยุดดาวน์โหลดก่อนเปลี่ยนชื่อ",
  "đường dẫn không hợp lệ": "เส้นทางไม่ถูกต้อง",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "ต้องใช้ ffmpeg เพื่อรวมวิดีโอและเสียง DASH (ตัวเลือก → ทั่วไป → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "ต้องใช้ ffmpeg เพื่อรวมวิดีโอและเสียง (ตัวเลือก → ทั่วไป → ffmpeg)",
  "Hàng đợi chính": "คิวหลัก",
  "Chung": "ทั่วไป",
  "CN": "อา",

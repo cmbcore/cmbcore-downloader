@@ -28,6 +28,9 @@ pub struct DownloadRequest {
     pub headers: BTreeMap<String, String>,
     /// yt-dlp format selector for kind "ytdlp".
     pub format: Option<String>,
+    /// kind "hls": the media playlist as the page's player parsed it, for sites that
+    /// encrypt or obfuscate the playlist they serve.
+    pub playlist: Option<String>,
     /// Add and start without showing the "Download File Info" dialog.
     pub silent: bool,
 }

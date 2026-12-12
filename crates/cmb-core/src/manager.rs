@@ -36,6 +36,7 @@ pub struct AddRequest {
     pub start: bool,
     pub queue: Option<String>,
     pub format: Option<String>,
+    pub playlist: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -157,6 +158,11 @@ impl Manager {
 
     pub fn data_dir(&self) -> &Path {
         &self.data_dir
+    }
+
+    /// HLS playlist captured by the browser for a task (see `AddRequest::playlist`).
+    fn playlist_path(&self, id: u64) -> PathBuf {
+        self.data_dir.join("playlists").join(format!("{id}.m3u8"))
     }
 
     pub fn settings(&self) -> Settings {
@@ -327,6 +333,11 @@ impl Manager {
             note: None,
             speed: 0.0,
         };
+        if let Some(p) = req.playlist.as_deref().filter(|p| p.trim_start().starts_with("#EXTM3U")) {
+            let path = self.playlist_path(task.id);
+            let _ = std::fs::create_dir_all(path.parent().unwrap());
+            std::fs::write(&path, p)?;
+        }
         self.tasks.lock().unwrap().push(task.clone());
         self.persist();
         self.emit(Event::Added { task: task.clone() });
@@ -376,6 +387,7 @@ impl Manager {
         }
         for t in &removed {
             self.stop(t.id);
+            let _ = std::fs::remove_file(self.playlist_path(t.id));
         }
         self.persist();
         self.emit(Event::Removed { ids: removed.iter().map(|t| t.id).collect() });
@@ -1362,6 +1374,7 @@ impl Manager {
             client: self.client(),
             params: ReqParams::from_task(&t, &s),
             url: t.url.clone(),
+            playlist: std::fs::read_to_string(self.playlist_path(id)).ok(),
             global_limit: self.limiter.clone(),
             cancel: token.clone(),
             connections: if t.connections > 0 { t.connections } else { s.connections }.clamp(1, 16) as usize,
@@ -1380,7 +1393,9 @@ impl Manager {
                     let base = url::Url::parse(&t.url).map_err(|e| Error::BadUrl(e.to_string()))?;
                     Ok::<_, Error>(crate::dash::pick_tracks(crate::dash::parse(&text, &base)?, &part))
                 } else {
-                    hls::hls_tracks(&ctx, &part).await
+                    // kind "hls": `format` is the picked quality ("720"); none = best.
+                    let max_height = t.format.as_deref().and_then(|f| f.trim_end_matches('p').parse().ok());
+                    hls::hls_tracks(&ctx, &part, max_height).await
                 }
             } => r?,
         };
@@ -1425,7 +1440,7 @@ impl Manager {
                     }
                 }
             } else {
-                let ff = ff.ok_or_else(|| Error::Other("Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)".into()))?;
+                let ff = ff.ok_or_else(|| Error::Other("Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)".into()))?;
                 let t = self.task(id).ok_or(Error::NotFound(id))?;
                 let dest = if t.final_path().exists() { util::unique_path(&t.save_dir, &t.file_name, |_| false) } else { t.final_path() };
                 let inputs: Vec<&Path> = tracks.iter().map(|tr| tr.path.as_path()).collect();

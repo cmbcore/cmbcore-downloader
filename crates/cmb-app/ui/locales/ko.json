@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "{0} 프로토콜은 아직 지원되지 않습니다",
  "Hãy dừng tải trước khi đổi tên": "이름을 바꾸기 전에 다운로드를 중지하세요",
  "đường dẫn không hợp lệ": "경로가 잘못되었습니다",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "DASH 동영상과 오디오를 합치려면 ffmpeg가 필요합니다(옵션 → 일반 → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "동영상과 오디오를 합치려면 ffmpeg가 필요합니다(옵션 → 일반 → ffmpeg)",
  "Hàng đợi chính": "기본 대기열",
  "Chung": "일반",
  "CN": "일",

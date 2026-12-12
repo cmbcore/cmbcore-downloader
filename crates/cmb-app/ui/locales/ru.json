@@ -413,7 +413,7 @@
  "giao thức {0} chưa được hỗ trợ": "протокол {0} пока не поддерживается",
  "Hãy dừng tải trước khi đổi tên": "Остановите загрузку перед переименованием",
  "đường dẫn không hợp lệ": "неверный путь",
- "Cần ffmpeg để ghép video và âm thanh DASH (Tùy chọn → Chung → ffmpeg)": "Для объединения видео и аудио DASH нужен ffmpeg (Параметры → Общие → ffmpeg)",
+ "Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)": "Для объединения видео и аудио нужен ffmpeg (Параметры → Общие → ffmpeg)",
  "Hàng đợi chính": "Главная очередь",
  "Chung": "Общие",
  "CN": "Вс",
