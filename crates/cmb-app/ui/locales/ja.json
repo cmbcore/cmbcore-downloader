@@ -437,5 +437,14 @@
  "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "Shopee・TikTok・Lazada のマルチチャネル販売管理",
  "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "Facebook・Zalo・Instagram の共有受信箱と AI 自動返信",
  "Quản lý quảng cáo Facebook, TikTok bằng AI": "AI による Facebook・TikTok 広告管理",
- "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "オープンソースのダウンロードマネージャー：マルチ接続、レジューム、キュー、スケジュール、<br>ブラウザー連携（native host <code>com.cmbcore.downloader</code>）、HLS 動画のダウンロード。"
+ "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "オープンソースのダウンロードマネージャー：マルチ接続、レジューム、キュー、スケジュール、<br>ブラウザー連携（native host <code>com.cmbcore.downloader</code>）、HLS 動画のダウンロード。",
+ "Đường dẫn yt-dlp (tùy chọn)": "yt-dlp のパス (任意)",
+ "Để trống: CMBCore tự tải và tự cập nhật yt-dlp (dùng cho YouTube)": "空欄: CMBCore が yt-dlp を自動でダウンロード・更新します (YouTube 用)",
+ "Đang lấy thông tin video...": "動画情報を取得中...",
+ "Trang web yêu cầu chờ {0} giây...": "サイトの要求により {0} 秒待機中...",
+ "Đang tải hình ({0}/{1})...": "映像をダウンロード中 ({0}/{1})...",
+ "Đang tải âm thanh ({0}/{1})...": "音声をダウンロード中 ({0}/{1})...",
+ "Đang tải luồng {0}/{1}...": "ストリーム {0}/{1} をダウンロード中...",
+ "Đang ghép hình và âm thanh...": "映像と音声を結合中...",
+ "Âm thanh": "音声"
 }

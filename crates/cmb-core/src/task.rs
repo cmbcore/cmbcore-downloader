@@ -8,6 +8,8 @@ pub enum DownloadKind {
     File,
     Hls,
     Dash,
+    /// A video page (YouTube) downloaded with yt-dlp.
+    Ytdlp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +48,17 @@ impl Segment {
     pub fn is_complete(&self) -> bool {
         self.pos >= self.end
     }
+}
+
+/// One stream of a yt-dlp download (video or audio), saved to resume it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StreamState {
+    pub format_id: String,
+    pub size: Option<u64>,
+    pub resumable: bool,
+    pub segments: Vec<Segment>,
+    pub done: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -102,6 +115,15 @@ pub struct Task {
     /// The last attempt failed because the link expired; waiting for a fresh address.
     #[serde(default)]
     pub link_expired: bool,
+    /// yt-dlp format selector (`-f`) for `DownloadKind::Ytdlp`.
+    #[serde(default)]
+    pub format: Option<String>,
+    /// yt-dlp: per-stream state (video, audio) for resuming the multi-connection download.
+    #[serde(default)]
+    pub streams: Vec<StreamState>,
+    /// Live stage shown next to the status (yt-dlp): "extracting", "wait:6", "stream:1/2", "merging".
+    #[serde(default)]
+    pub note: Option<String>,
     /// Live values (not meaningful after restart).
     #[serde(default)]
     pub speed: f64,

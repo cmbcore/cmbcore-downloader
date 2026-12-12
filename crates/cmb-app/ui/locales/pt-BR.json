@@ -437,5 +437,14 @@
  "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "Gestão de vendas multicanal para Shopee, TikTok e Lazada",
  "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "Caixa de entrada compartilhada do Facebook, Zalo e Instagram com respostas por IA",
  "Quản lý quảng cáo Facebook, TikTok bằng AI": "Gestão de anúncios do Facebook e TikTok com IA",
- "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "Gerenciador de downloads de código aberto: várias conexões, retomada, filas, agendamento, <br>integração com o navegador (native host <code>com.cmbcore.downloader</code>), download de vídeo HLS."
+ "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "Gerenciador de downloads de código aberto: várias conexões, retomada, filas, agendamento, <br>integração com o navegador (native host <code>com.cmbcore.downloader</code>), download de vídeo HLS.",
+ "Đường dẫn yt-dlp (tùy chọn)": "Caminho do yt-dlp (opcional)",
+ "Để trống: CMBCore tự tải và tự cập nhật yt-dlp (dùng cho YouTube)": "Vazio: o CMBCore baixa e atualiza o yt-dlp sozinho (para YouTube)",
+ "Đang lấy thông tin video...": "Obtendo informações do vídeo...",
+ "Trang web yêu cầu chờ {0} giây...": "O site pede para aguardar {0} segundos...",
+ "Đang tải hình ({0}/{1})...": "Baixando vídeo ({0}/{1})...",
+ "Đang tải âm thanh ({0}/{1})...": "Baixando áudio ({0}/{1})...",
+ "Đang tải luồng {0}/{1}...": "Baixando fluxo {0}/{1}...",
+ "Đang ghép hình và âm thanh...": "Juntando vídeo e áudio...",
+ "Âm thanh": "Áudio"
 }

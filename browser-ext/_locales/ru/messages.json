@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "Подключение..."
+ },
+ "pickQuality": {
+  "message": "Выберите качество для загрузки"
+ },
+ "audioOnly": {
+  "message": "Только аудио"
+ },
+ "bestQuality": {
+  "message": "Лучшее качество"
+ },
+ "thisVideo": {
+  "message": "Это видео"
+ },
+ "viaYtdlp": {
+  "message": "Скачать эту страницу через yt-dlp (лучшее качество)"
+ },
+ "noStreamYtdlp": {
+  "message": "Видеопоток пока не найден – попробуйте yt-dlp:"
  }
 }

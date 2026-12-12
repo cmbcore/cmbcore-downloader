@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "연결 중..."
+ },
+ "pickQuality": {
+  "message": "다운로드할 화질 선택"
+ },
+ "audioOnly": {
+  "message": "오디오만"
+ },
+ "bestQuality": {
+  "message": "최고 화질"
+ },
+ "thisVideo": {
+  "message": "이 동영상"
+ },
+ "viaYtdlp": {
+  "message": "yt-dlp로 이 페이지 다운로드 (최고 화질)"
+ },
+ "noStreamYtdlp": {
+  "message": "아직 동영상 스트림 없음 – yt-dlp 시도:"
  }
 }

@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "接続中..."
+ },
+ "pickQuality": {
+  "message": "ダウンロードする画質を選択"
+ },
+ "audioOnly": {
+  "message": "音声のみ"
+ },
+ "bestQuality": {
+  "message": "最高画質"
+ },
+ "thisVideo": {
+  "message": "この動画"
+ },
+ "viaYtdlp": {
+  "message": "このページを yt-dlp でダウンロード (最高画質)"
+ },
+ "noStreamYtdlp": {
+  "message": "動画ストリーム未検出 – yt-dlp を試す:"
  }
 }

@@ -104,6 +104,8 @@
   $("#toggleDetails").onclick = () => setDetails(!detailsShown);
 
   function statusLine(t) {
+    const stage = ["connecting", "downloading", "assembling"].includes(t.status) && stageText(t);
+    if (stage) return stage;
     switch (t.status) {
       case "connecting": return "Đang kết nối...";
       case "downloading": return t.kind === "hls" ? tr("Đang nhận dữ liệu... (đoạn {0}/{1})", t.hlsDone || 0, t.hlsTotal || "?") : "Đang nhận dữ liệu...";
@@ -126,7 +128,7 @@
     $("#vUrl").title = t.url;
     $("#vStatus").textContent = statusLine(t);
     $("#vStatus").className = "v" + (t.status === "error" ? " err" : "");
-    $("#vSize").textContent = t.size ? fmtSize(t.size) : t.kind === "hls" ? "Không rõ (luồng video)" : "Không rõ";
+    $("#vSize").textContent = t.size ? fmtSize(t.size) : t.kind === "hls" ? "Không rõ (luồng video)" : t.status === "connecting" ? "" : "Không rõ";
     $("#vDone").textContent = `${fmtSize(t.downloaded || 0)}${pct != null ? ` (${pct.toFixed(3)} %)` : ""}`;
     $("#vSpeed").textContent = t.status === "downloading" ? fmtSpeed(t.speed) || "0 KB/giây" : "";
     $("#vEta").textContent = fmtTime(etaOf(t));

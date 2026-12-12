@@ -16,8 +16,9 @@ pub mod settings;
 pub mod store;
 pub mod task;
 pub mod util;
+pub mod ytdlp;
 
 pub use error::{Error, Result};
 pub use manager::{AddRequest, Event, FreshLink, Manager};
 pub use settings::{CategoryDef, QueueDef, Settings, SiteLogin, MAIN_QUEUE};
-pub use task::{DownloadKind, Segment, Status, Task};
+pub use task::{DownloadKind, Segment, Status, StreamState, Task};

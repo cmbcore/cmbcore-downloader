@@ -437,5 +437,14 @@
  "Quản lý bán hàng đa sàn Shopee, TikTok, Lazada": "Shopee, TikTok, Lazada 멀티채널 판매 관리",
  "Hộp thư chung Facebook, Zalo, Instagram có AI trả lời khách": "AI 답변을 갖춘 Facebook, Zalo, Instagram 통합 받은편지함",
  "Quản lý quảng cáo Facebook, TikTok bằng AI": "AI로 Facebook, TikTok 광고 관리",
- "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "오픈 소스 다운로드 관리자: 다중 연결, 이어받기, 대기열, 예약, <br>브라우저 연동(native host <code>com.cmbcore.downloader</code>), HLS 동영상 다운로드."
+ "Trình quản lý tải xuống mã nguồn mở: đa luồng, tải tiếp, hàng đợi, lập lịch, <br>tích hợp trình duyệt (native host <code>com.cmbcore.downloader</code>), tải video HLS.": "오픈 소스 다운로드 관리자: 다중 연결, 이어받기, 대기열, 예약, <br>브라우저 연동(native host <code>com.cmbcore.downloader</code>), HLS 동영상 다운로드.",
+ "Đường dẫn yt-dlp (tùy chọn)": "yt-dlp 경로 (선택)",
+ "Để trống: CMBCore tự tải và tự cập nhật yt-dlp (dùng cho YouTube)": "비워 두면 CMBCore가 yt-dlp를 직접 내려받고 업데이트합니다 (YouTube용)",
+ "Đang lấy thông tin video...": "동영상 정보를 가져오는 중...",
+ "Trang web yêu cầu chờ {0} giây...": "사이트 요청으로 {0}초 대기 중...",
+ "Đang tải hình ({0}/{1})...": "영상 다운로드 중 ({0}/{1})...",
+ "Đang tải âm thanh ({0}/{1})...": "오디오 다운로드 중 ({0}/{1})...",
+ "Đang tải luồng {0}/{1}...": "스트림 {0}/{1} 다운로드 중...",
+ "Đang ghép hình và âm thanh...": "영상과 오디오를 합치는 중...",
+ "Âm thanh": "오디오"
 }

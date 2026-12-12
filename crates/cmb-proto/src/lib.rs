@@ -16,7 +16,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 #[serde(rename_all = "camelCase", default)]
 pub struct DownloadRequest {
     pub url: String,
-    /// "file" (default), "hls" or "dash"
+    /// "file" (default), "hls", "dash" or "ytdlp" (video page downloaded with yt-dlp)
     pub kind: Option<String>,
     pub referer: Option<String>,
     pub cookies: Option<String>,
@@ -26,6 +26,8 @@ pub struct DownloadRequest {
     pub mime: Option<String>,
     pub page_title: Option<String>,
     pub headers: BTreeMap<String, String>,
+    /// yt-dlp format selector for kind "ytdlp".
+    pub format: Option<String>,
     /// Add and start without showing the "Download File Info" dialog.
     pub silent: bool,
 }

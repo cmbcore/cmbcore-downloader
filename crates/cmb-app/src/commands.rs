@@ -418,8 +418,7 @@ fn open_file(state: State<AppState>, id: u64) -> R<()> {
     if !p.exists() {
         return Err(format!("Không tìm thấy file {}", p.display()));
     }
-    services::run_hidden("rundll32.exe", &["url.dll,FileProtocolHandler", &p.to_string_lossy()]);
-    Ok(())
+    services::shell_open(&p.to_string_lossy())
 }
 
 #[tauri::command]

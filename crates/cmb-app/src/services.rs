@@ -12,6 +12,9 @@ pub fn start(app: &AppHandle) {
     pipe_server(app.clone());
     scheduler(app.clone());
     clipboard_monitor(app.clone());
+    // Fetch or update yt-dlp in the background (YouTube downloads).
+    let mgr = app.state::<AppState>().mgr.clone();
+    tauri::async_runtime::spawn(async move { mgr.prepare_ytdlp().await });
 }
 
 pub fn ext_config(app: &AppHandle) -> ExtConfig {
@@ -156,15 +159,36 @@ pub fn run_hidden(program: &str, args: &[&str]) {
     }
 }
 
+/// Open a file or URL with its default program. ShellExecuteW keeps Unicode names
+/// intact (`rundll32 url.dll,FileProtocolHandler` is ANSI and fails on "Sống ...").
+pub fn shell_open(target: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (verb, file) = (wide("open"), wide(target));
+        let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+        // Values above 32 mean success.
+        if r as isize <= 32 {
+            return Err(format!("Không mở được {target} (mã {})", r as isize));
+        }
+    }
+    Ok(())
+}
+
 /// Open a web page in the default browser.
 pub fn open_url(url: &str) {
-    run_hidden("rundll32.exe", &["url.dll,FileProtocolHandler", url]);
+    if let Err(e) = shell_open(url) {
+        tracing::error!("{e}");
+    }
 }
 
 fn kind_of(req: &DownloadRequest) -> DownloadKind {
     match req.kind.as_deref() {
         Some("hls") => DownloadKind::Hls,
         Some("dash") => DownloadKind::Dash,
+        Some("ytdlp") => DownloadKind::Ytdlp,
         _ => DownloadKind::File,
     }
 }
@@ -180,6 +204,7 @@ pub fn add_request_from(req: &DownloadRequest, start: bool) -> AddRequest {
         headers: req.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
         size: req.size,
         mime: req.mime.clone(),
+        format: req.format.clone(),
         start,
         ..Default::default()
     }

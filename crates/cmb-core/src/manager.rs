@@ -35,6 +35,7 @@ pub struct AddRequest {
     pub mime: Option<String>,
     pub start: bool,
     pub queue: Option<String>,
+    pub format: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -321,6 +322,9 @@ impl Manager {
             tracks: vec![],
             auto_name,
             link_expired: false,
+            format: req.format,
+            streams: vec![],
+            note: None,
             speed: 0.0,
         };
         self.tasks.lock().unwrap().push(task.clone());
@@ -452,11 +456,15 @@ impl Manager {
                 t.downloaded = 0;
                 t.hls_done = 0;
                 t.tracks.clear();
+                t.streams.clear();
                 t.status = Status::Queued;
                 t.completed_at = None;
                 t.error = None;
             }) {
                 let _ = std::fs::remove_file(t.part_path());
+                for i in 0..4 {
+                    let _ = std::fs::remove_file(Self::stream_path(&t, i));
+                }
                 me.persist();
                 me.start(id);
             }
@@ -696,6 +704,7 @@ impl Manager {
         let res = match t.kind {
             DownloadKind::File => self.run_file(id, token).await,
             DownloadKind::Hls | DownloadKind::Dash => self.run_stream(id, token).await,
+            DownloadKind::Ytdlp => self.run_ytdlp(id, token).await,
         };
         // Persist first, then notify: listeners may rely on the saved state.
         let (task, extra) = match res {
@@ -720,7 +729,8 @@ impl Manager {
             Err(e) => {
                 tracing::error!("download {id}: {e}");
                 let msg = e.to_string();
-                let expired = e.is_link_expired();
+                // yt-dlp downloads fetch fresh addresses on every start: never "expired".
+                let expired = e.is_link_expired() && t.kind != DownloadKind::Ytdlp;
                 let task = self.update(id, |t| {
                     t.status = Status::Error;
                     t.error = Some(msg.clone());
@@ -899,6 +909,7 @@ impl Manager {
             resumable: info.resumable,
             max_retries: s.max_retries,
             read_timeout: Duration::from_secs(s.timeout_secs.max(5)),
+            max_request: 0,
         });
         let stop_tick = CancellationToken::new();
         let ticker = self.spawn_ticker(id, Source::File(shared.clone()), stop_tick.clone());
@@ -937,6 +948,404 @@ impl Manager {
         let name = target.file_name().unwrap().to_string_lossy().into_owned();
         self.update(id, |t| t.file_name = name);
         Ok(())
+    }
+
+    /// Make sure yt-dlp is present and recent (background check at start-up).
+    pub async fn prepare_ytdlp(&self) {
+        let s = self.settings();
+        if let Err(e) = crate::ytdlp::ensure(&self.client(), &s.ytdlp_path, false).await {
+            tracing::warn!("{e}");
+        }
+    }
+
+    /// A video page (YouTube...) through yt-dlp. yt-dlp resolves the streams; plain HTTPS
+    /// streams are then fetched by our multi-connection engine (segments, like a normal
+    /// file) and merged with ffmpeg. Anything else is left to yt-dlp itself.
+    async fn run_ytdlp(self: &Arc<Self>, id: u64, token: CancellationToken) -> Result<Outcome> {
+        use crate::ytdlp;
+        let s = self.settings();
+        let t = self.task(id).ok_or(Error::NotFound(id))?;
+        std::fs::create_dir_all(&t.save_dir)?;
+        let format = t.format.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| "bv*+ba/b".into());
+        let proxy = (s.proxy_mode == "manual" && !s.proxy_url.trim().is_empty()).then(|| {
+            let url = s.proxy_url.trim().to_string();
+            match (url::Url::parse(&url), s.proxy_user.is_empty()) {
+                (Ok(mut u), false) => {
+                    let _ = u.set_username(&s.proxy_user);
+                    let _ = u.set_password(Some(&s.proxy_pass));
+                    u.to_string()
+                }
+                _ => url,
+            }
+        });
+        // The page's cookies (sites that need a login), as a file for yt-dlp.
+        let cookie_file = crate::ytdlp::tools_dir().join(format!("cookies-{id}.txt"));
+        let cookies = match t.cookies.as_deref().filter(|c| !c.trim().is_empty()) {
+            Some(c) => match ytdlp::write_cookie_file(&t.url, c, &cookie_file) {
+                Ok(()) => Some(cookie_file.clone()),
+                Err(e) => {
+                    tracing::warn!("cookie file: {e}");
+                    None
+                }
+            },
+            None => None,
+        };
+        let opts = ytdlp::Opts { proxy, cookies };
+        let res = self.run_ytdlp_with(id, &t, &format, &opts, &token).await;
+        let _ = std::fs::remove_file(&cookie_file);
+        res
+    }
+
+    async fn run_ytdlp_with(self: &Arc<Self>, id: u64, t: &Task, format: &str, opts: &crate::ytdlp::Opts, token: &CancellationToken) -> Result<Outcome> {
+        use crate::ytdlp;
+        let s = self.settings();
+        let mut force_update = false;
+        for attempt in 0..2 {
+            self.update_emit(id, |t| {
+                t.status = Status::Connecting;
+                t.note = Some("extracting".into());
+            });
+            let client = self.client();
+            let exe = tokio::select! {
+                _ = token.cancelled() => return Ok(Outcome::Cancelled),
+                r = ytdlp::ensure(&client, &s.ytdlp_path, force_update) => r?,
+            };
+            let res = match ytdlp::resolve(&exe, &t.url, format, opts, token).await {
+                Ok(None) => return Ok(Outcome::Cancelled),
+                Ok(Some(streams)) if !streams.is_empty() && streams.iter().all(ytdlp::Stream::is_direct) => {
+                    match self.ytdlp_direct(id, streams, token).await {
+                        // The CDN wants something only yt-dlp sends (cookies, signed headers...).
+                        Err(Error::Status(401 | 403)) => {
+                            tracing::warn!("download {id}: direct streams refused, letting yt-dlp download");
+                            self.update(id, |t| {
+                                t.streams.clear();
+                                t.segments.clear();
+                            });
+                            self.ytdlp_cli(id, &exe, format, opts.clone(), token).await
+                        }
+                        other => other,
+                    }
+                }
+                Ok(Some(_)) => self.ytdlp_cli(id, &exe, format, opts.clone(), token).await,
+                Err(e) => Err(e),
+            };
+            match res {
+                Err(e) if attempt == 0 && s.ytdlp_path.trim().is_empty() && ytdlp::needs_update(&e) => {
+                    tracing::warn!("download {id}: {e}; updating yt-dlp and retrying");
+                    force_update = true;
+                }
+                other => {
+                    self.update(id, |t| t.note = None);
+                    return other;
+                }
+            }
+        }
+        unreachable!()
+    }
+
+    /// Track file of stream `i` next to the partial file.
+    fn stream_path(t: &Task, i: usize) -> PathBuf {
+        let mut p = t.part_path().into_os_string();
+        p.push(format!(".s{i}"));
+        p.into()
+    }
+
+    /// Download yt-dlp's direct streams with the segmented engine, then merge them.
+    async fn ytdlp_direct(self: &Arc<Self>, id: u64, streams: Vec<crate::ytdlp::Stream>, token: &CancellationToken) -> Result<Outcome> {
+        use crate::task::StreamState;
+        let s = self.settings();
+        let t = self.task(id).ok_or(Error::NotFound(id))?;
+        let client = self.client();
+        let params_for = |st: &crate::ytdlp::Stream| {
+            let ua = st.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("user-agent")).map(|(_, v)| v.clone()).unwrap_or_else(|| s.user_agent.clone());
+            ReqParams { referer: None, cookies: None, user_agent: ua, headers: st.headers.iter().filter(|(k, _)| !k.eq_ignore_ascii_case("user-agent")).cloned().collect(), auth: None }
+        };
+        // YouTube's addresses only become valid a few seconds after they were issued.
+        if let Some(at) = streams.iter().filter_map(|x| x.available_at).max() {
+            // Count down in the window, one second at a time.
+            loop {
+                let left_ms = at * 1000 + 300 - util::now_ms();
+                if left_ms <= 0 {
+                    break;
+                }
+                let secs = (left_ms + 999) / 1000;
+                self.update_emit(id, |t| t.note = Some(format!("wait:{secs}")));
+                tokio::select! {
+                    _ = token.cancelled() => return Ok(Outcome::Cancelled),
+                    _ = tokio::time::sleep(Duration::from_millis((left_ms as u64).min(1000))) => {}
+                }
+            }
+        }
+        // Probe every stream first: the total size is known before the first byte (like IDM).
+        let mut infos = vec![];
+        for st in &streams {
+            let params = params_for(st);
+            let info = tokio::select! {
+                _ = token.cancelled() => return Ok(Outcome::Cancelled),
+                r = http::probe(&client, &st.url, &params) => r?,
+            };
+            infos.push(info);
+        }
+        // Keep the saved progress only for the very same streams.
+        let mut states: Vec<StreamState> = t.streams.clone();
+        let same = states.len() == streams.len()
+            && states.iter().zip(&streams).zip(&infos).enumerate().all(|(i, ((st, sr), inf))| {
+                st.format_id == sr.format_id && st.size == inf.size && (st.done || Self::stream_path(&t, i).exists())
+            });
+        if !same {
+            let connections = if t.connections > 0 { t.connections } else { s.connections }.clamp(1, 32) as usize;
+            states = streams
+                .iter()
+                .zip(&infos)
+                .map(|(sr, inf)| StreamState {
+                    format_id: sr.format_id.clone(),
+                    size: inf.size,
+                    resumable: inf.resumable,
+                    segments: engine::initial_segments(inf.size, inf.resumable, connections),
+                    done: false,
+                })
+                .collect();
+        }
+        let total: Option<u64> = states.iter().map(|x| x.size).sum();
+        let n = states.len();
+        self.update_emit(id, |t| {
+            t.streams = states.clone();
+            t.size = total;
+            t.resumable = states.iter().all(|x| x.resumable);
+            t.status = Status::Downloading;
+        });
+        if let (true, Some(size)) = (s.check_disk_space, total) {
+            if let Some(free) = util::free_space(&t.save_dir) {
+                let have: u64 = states.iter().flat_map(|x| x.segments.iter()).map(Segment::done).sum();
+                if size.saturating_sub(have) > free {
+                    return Err(Error::DiskFull { need: size - have, free });
+                }
+            }
+        }
+        // Segments of all streams laid out one after another, for the segment bar.
+        let combined = |states: &[StreamState]| -> Vec<Segment> {
+            let mut off = 0u64;
+            let mut out = vec![];
+            for st in states {
+                out.extend(st.segments.iter().map(|g| Segment {
+                    start: g.start.saturating_add(off),
+                    end: if g.end == u64::MAX { u64::MAX } else { g.end + off },
+                    pos: g.pos.saturating_add(off),
+                }));
+                off = off.saturating_add(st.size.unwrap_or_else(|| st.segments.iter().map(|g| g.pos).max().unwrap_or(0)));
+            }
+            out
+        };
+        let task_limit = Arc::new(Limiter::new(t.speed_limit));
+        self.task_limiters.lock().unwrap().insert(id, task_limit.clone());
+        let result = async {
+            for i in 0..n {
+                if states[i].done {
+                    continue;
+                }
+                let label = if streams[i].audio_only { "audio" } else { "video" };
+                self.update_emit(id, |t| t.note = Some(format!("{label}:{}/{n}", i + 1)));
+                let path = Self::stream_path(&t, i);
+                let fresh = states[i].segments.iter().all(|g| g.pos == g.start);
+                let file = std::fs::OpenOptions::new().create(true).write(true).truncate(fresh).open(&path)?;
+                if let Some(size) = states[i].size {
+                    file.set_len(size)?;
+                }
+                let shared = Arc::new(Shared::new(&states[i].segments));
+                let connections = if t.connections > 0 { t.connections } else { s.connections }.clamp(1, 32) as usize;
+                let ctx = Arc::new(engine::Ctx {
+                    client: client.clone(),
+                    params: params_for(&streams[i]),
+                    url: infos[i].final_url.clone(),
+                    file: Arc::new(file),
+                    global_limit: self.limiter.clone(),
+                    task_limit: task_limit.clone(),
+                    cancel: token.clone(),
+                    connections,
+                    host_limit: self.host_limit(&infos[i].final_url),
+                    resumable: states[i].resumable,
+                    max_retries: s.max_retries,
+                    read_timeout: Duration::from_secs(s.timeout_secs.max(5)),
+                    // YouTube serves small ranges at full speed and throttles large ones.
+                    max_request: streams[i].chunk_size.unwrap_or(10 * 1024 * 1024),
+                });
+                // Progress of all streams together.
+                let stop_tick = CancellationToken::new();
+                let ticker = {
+                    let (me, shared, stop, mut st) = (self.clone(), shared.clone(), stop_tick.clone(), states.clone());
+                    self.rt.spawn(async move {
+                        let (mut last_t, mut last_b, mut speed) = (Instant::now(), 0u64, 0.0f64);
+                        loop {
+                            tokio::select! {
+                                _ = stop.cancelled() => break,
+                                _ = tokio::time::sleep(Duration::from_millis(500)) => {}
+                            }
+                            st[i].segments = shared.segments();
+                            let b = shared.received.load(Ordering::Relaxed);
+                            let now = Instant::now();
+                            let inst = (b - last_b) as f64 / now.duration_since(last_t).as_secs_f64().max(0.001);
+                            speed = if last_b == 0 { inst } else { speed * 0.7 + inst * 0.3 };
+                            (last_t, last_b) = (now, b);
+                            let segments = combined(&st);
+                            let downloaded: u64 = segments.iter().map(Segment::done).sum();
+                            let Some(t) = me.update(id, |t| {
+                                t.speed = speed;
+                                t.downloaded = downloaded;
+                                t.segments = segments.clone();
+                                t.streams = st.clone();
+                            }) else { break };
+                            me.emit(Event::Progress { id, downloaded, size: t.size, speed, connections: shared.active_count(), segments, hls_done: i, hls_total: n });
+                        }
+                    })
+                };
+                let out = engine::run(ctx, shared.clone()).await;
+                stop_tick.cancel();
+                let _ = ticker.await;
+                states[i].segments = shared.segments();
+                if states[i].size.is_none() {
+                    states[i].size = Some(states[i].segments.iter().map(|g| g.pos).max().unwrap_or(0));
+                }
+                states[i].done = out.as_ref().is_ok_and(|o| *o == Outcome::Completed);
+                let segs = combined(&states);
+                self.update(id, |t| {
+                    t.streams = states.clone();
+                    t.segments = segs.clone();
+                    t.downloaded = segs.iter().map(Segment::done).sum();
+                });
+                self.persist();
+                if out? == Outcome::Cancelled {
+                    return Ok(Outcome::Cancelled);
+                }
+            }
+            Ok::<_, Error>(Outcome::Completed)
+        }
+        .await;
+        self.task_limiters.lock().unwrap().remove(&id);
+        if result? == Outcome::Cancelled {
+            return Ok(Outcome::Cancelled);
+        }
+
+        // Merge (or rename a single stream) into the final file.
+        self.update_emit(id, |t| {
+            t.status = Status::Assembling;
+            t.note = Some("merging".into());
+            t.speed = 0.0;
+        });
+        let t = self.task(id).ok_or(Error::NotFound(id))?;
+        // A single stream is already a complete file: keep its real container.
+        let mut name = t.file_name.clone();
+        if n == 1 && !streams[0].ext.is_empty() {
+            let (stem, ext) = util::split_ext(&name);
+            if !ext.trim_start_matches('.').eq_ignore_ascii_case(&streams[0].ext) {
+                name = format!("{stem}.{}", streams[0].ext);
+            }
+        }
+        let dest = {
+            let p = t.save_dir.join(&name);
+            if p.exists() { util::unique_path(&t.save_dir, &name, |_| false) } else { p }
+        };
+        let paths: Vec<PathBuf> = (0..n).map(|i| Self::stream_path(&t, i)).collect();
+        if n == 1 {
+            std::fs::rename(&paths[0], &dest)?;
+        } else {
+            let ff = hls::find_ffmpeg(&s.ffmpeg_path).ok_or_else(|| Error::Other("Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)".into()))?;
+            let inputs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+            hls::remux_many(&ff, &inputs, &dest).await?;
+            for p in &paths {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+        let size = std::fs::metadata(&dest).map(|m| m.len()).ok();
+        let name = dest.file_name().unwrap().to_string_lossy().into_owned();
+        self.update(id, |t| {
+            t.file_name = name;
+            t.size = size;
+            t.downloaded = size.unwrap_or(t.downloaded);
+            t.streams.clear();
+            t.segments.clear();
+        });
+        Ok(Outcome::Completed)
+    }
+
+    /// Fallback: yt-dlp downloads by itself (HLS, DASH fragments, ...). One row per stream.
+    async fn ytdlp_cli(self: &Arc<Self>, id: u64, exe: &Path, format: &str, opts: crate::ytdlp::Opts, token: &CancellationToken) -> Result<Outcome> {
+        use crate::ytdlp;
+        let s = self.settings();
+        let t = self.task(id).ok_or(Error::NotFound(id))?;
+        let target = t.final_path();
+        let estimate = t.size;
+        let ffmpeg = hls::find_ffmpeg(&s.ffmpeg_path);
+        let rate_limit = if s.speed_limit_enabled { s.speed_limit_kbps * 1024 } else { 0 };
+        self.update_emit(id, |t| t.resumable = true);
+        let mut streams: Vec<(String, u64, Option<u64>)> = vec![];
+        let mut stage: (usize, usize) = (0, 1);
+        let mut last_emit = Instant::now() - Duration::from_secs(1);
+        let job = ytdlp::Job { exe, url: &t.url, format, output: &target, ffmpeg: ffmpeg.as_deref(), rate_limit, opts };
+        let res = ytdlp::run(&job, token, |ev| match ev {
+            ytdlp::Event::Progress(p) => {
+                match streams.iter_mut().find(|x| x.0 == p.format_id) {
+                    Some(x) => (x.1, x.2) = (p.downloaded, p.total.or(x.2)),
+                    None => streams.push((p.format_id.clone(), p.downloaded, p.total)),
+                }
+                if last_emit.elapsed() < Duration::from_millis(500) {
+                    return;
+                }
+                last_emit = Instant::now();
+                // One pseudo segment per stream, so the window lists them like connections.
+                let mut off = 0u64;
+                let segments: Vec<Segment> = streams
+                    .iter()
+                    .map(|x| {
+                        let len = x.2.unwrap_or(x.1).max(x.1);
+                        let g = Segment { start: off, end: off + len, pos: off + x.1 };
+                        off += len;
+                        g
+                    })
+                    .collect();
+                let downloaded: u64 = streams.iter().map(|x| x.1).sum();
+                let size = Some(estimate.unwrap_or(0).max(off)).filter(|v| *v > 0);
+                if let Some(t) = self.update(id, |t| {
+                    t.status = Status::Downloading;
+                    t.downloaded = downloaded;
+                    t.size = size;
+                    t.speed = p.speed;
+                    t.segments = segments.clone();
+                }) {
+                    self.emit(Event::Progress { id, downloaded, size: t.size, speed: p.speed, connections: 1, segments, hls_done: stage.0, hls_total: stage.1 });
+                }
+            }
+            ytdlp::Event::Extracting => {
+                self.update_emit(id, |t| t.note = Some("extracting".into()));
+            }
+            ytdlp::Event::Waiting(secs) => {
+                self.update_emit(id, |t| t.note = Some(format!("wait:{secs}")));
+            }
+            ytdlp::Event::Stream(k, n) => {
+                stage = (k, n);
+                self.update_emit(id, |t| {
+                    t.status = Status::Downloading;
+                    t.note = Some(format!("stream:{k}/{n}"));
+                });
+            }
+            ytdlp::Event::Postprocessing => {
+                self.update_emit(id, |t| {
+                    t.status = Status::Assembling;
+                    t.note = Some("merging".into());
+                    t.speed = 0.0;
+                });
+            }
+        })
+        .await?;
+        if !res {
+            return Ok(Outcome::Cancelled);
+        }
+        let size = std::fs::metadata(&target).map(|m| m.len()).ok();
+        self.update(id, |t| {
+            t.size = size;
+            t.downloaded = size.unwrap_or(t.downloaded);
+            t.segments.clear();
+        });
+        Ok(Outcome::Completed)
     }
 
     /// HLS and DASH: segment lists downloaded track by track, then muxed with ffmpeg.

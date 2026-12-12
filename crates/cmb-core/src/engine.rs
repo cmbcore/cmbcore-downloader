@@ -85,6 +85,9 @@ pub struct Ctx {
     pub resumable: bool,
     pub max_retries: u32,
     pub read_timeout: Duration,
+    /// Ask for at most this many bytes per request, then continue with a new request on
+    /// the same connection (0 = whole segment). YouTube throttles large ranges.
+    pub max_request: u64,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -224,6 +227,15 @@ async fn http_stream(ctx: &Ctx, stop: &CancellationToken, start_pos: u64, end: u
     Ok(resp.bytes_stream().map(|r| r.map_err(Error::from)).boxed())
 }
 
+/// End (exclusive) of the next request for a segment `[pos, end)`.
+fn request_end(ctx: &Ctx, pos: u64, end: u64) -> u64 {
+    if ctx.max_request > 0 && ctx.resumable && end != u64::MAX {
+        end.min(pos.saturating_add(ctx.max_request))
+    } else {
+        end
+    }
+}
+
 async fn fetch(ctx: &Ctx, shared: &Shared, stop: &CancellationToken, i: usize) -> Result<()> {
     let (start_pos, end) = {
         let s = shared.slots.lock().unwrap()[i].seg;
@@ -236,8 +248,9 @@ async fn fetch(ctx: &Ctx, shared: &Shared, stop: &CancellationToken, i: usize) -
             r = crate::ftp::retr_stream(&ctx.url, &ctx.params, offset) => r?,
         }
     } else {
-        http_stream(ctx, stop, start_pos, end).await?
+        http_stream(ctx, stop, start_pos, request_end(ctx, start_pos, end)).await?
     };
+    let mut req_end = request_end(ctx, start_pos, end);
     loop {
         let next = tokio::select! {
             _ = stop.cancelled() => return Ok(()),
@@ -245,7 +258,19 @@ async fn fetch(ctx: &Ctx, shared: &Shared, stop: &CancellationToken, i: usize) -
         };
         let chunk = match next {
             Err(_) => return Err(Error::Timeout),
-            Ok(None) => break,
+            Ok(None) => {
+                // A bounded request is complete: ask for the next window of the segment.
+                let (pos, end) = {
+                    let s = shared.slots.lock().unwrap()[i].seg;
+                    (s.pos, s.end)
+                };
+                if ctx.max_request > 0 && ctx.resumable && end != u64::MAX && pos < end && pos >= req_end {
+                    req_end = request_end(ctx, pos, end);
+                    stream = http_stream(ctx, stop, pos, req_end).await?;
+                    continue;
+                }
+                break;
+            }
             Ok(Some(c)) => c?,
         };
         ctx.global_limit.acquire(chunk.len()).await;

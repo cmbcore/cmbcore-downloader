@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "Connecting..."
+ },
+ "pickQuality": {
+  "message": "Choose a quality to download"
+ },
+ "audioOnly": {
+  "message": "Audio only"
+ },
+ "bestQuality": {
+  "message": "Best quality"
+ },
+ "thisVideo": {
+  "message": "This video"
+ },
+ "viaYtdlp": {
+  "message": "Download this page with yt-dlp (best quality)"
+ },
+ "noStreamYtdlp": {
+  "message": "No video stream seen yet – try yt-dlp:"
  }
 }

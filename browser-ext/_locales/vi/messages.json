@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "Đang kết nối..."
+ },
+ "pickQuality": {
+  "message": "Chọn chất lượng để tải"
+ },
+ "audioOnly": {
+  "message": "Chỉ âm thanh"
+ },
+ "bestQuality": {
+  "message": "Chất lượng tốt nhất"
+ },
+ "thisVideo": {
+  "message": "Video này"
+ },
+ "viaYtdlp": {
+  "message": "Tải trang này bằng yt-dlp (chất lượng tốt nhất)"
+ },
+ "noStreamYtdlp": {
+  "message": "Chưa thấy luồng video – thử yt-dlp:"
  }
 }

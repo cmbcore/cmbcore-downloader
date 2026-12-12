@@ -150,11 +150,27 @@ function etaOf(t) {
   return (t.size - t.downloaded) / t.speed;
 }
 
+/// Stage of a yt-dlp download ("extracting", "wait:6", "video:1/2", "merging"...), or "".
+function stageText(t) {
+  const n = t.note || "";
+  const [k, v = ""] = n.split(":");
+  const [a, b] = v.split("/");
+  switch (k) {
+    case "extracting": return tr("Đang lấy thông tin video...");
+    case "wait": return tr("Trang web yêu cầu chờ {0} giây...", v);
+    case "video": return tr("Đang tải hình ({0}/{1})...", a, b);
+    case "audio": return tr("Đang tải âm thanh ({0}/{1})...", a, b);
+    case "stream": return tr("Đang tải luồng {0}/{1}...", a, b);
+    case "merging": return tr("Đang ghép hình và âm thanh...");
+  }
+  return "";
+}
+
 function statusText(task) {
   const pct = percentOf(task);
   switch (task.status) {
     case "completed": return tr("Hoàn tất");
-    case "connecting": return tr("Đang kết nối...");
+    case "connecting": return stageText(task) || tr("Đang kết nối...");
     case "assembling": return tr("Đang ghép file...");
     case "error": return task.linkExpired ? tr("Link hết hạn") : tr("Lỗi");
     case "downloading":

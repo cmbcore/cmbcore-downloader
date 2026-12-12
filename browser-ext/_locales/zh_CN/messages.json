@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "正在连接..."
+ },
+ "pickQuality": {
+  "message": "选择要下载的画质"
+ },
+ "audioOnly": {
+  "message": "仅音频"
+ },
+ "bestQuality": {
+  "message": "最佳画质"
+ },
+ "thisVideo": {
+  "message": "此视频"
+ },
+ "viaYtdlp": {
+  "message": "用 yt-dlp 下载此页面（最佳画质）"
+ },
+ "noStreamYtdlp": {
+  "message": "尚未检测到视频流 – 试试 yt-dlp："
  }
 }

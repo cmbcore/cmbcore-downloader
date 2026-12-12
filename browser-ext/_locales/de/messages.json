@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "Verbinde..."
+ },
+ "pickQuality": {
+  "message": "Qualität zum Herunterladen wählen"
+ },
+ "audioOnly": {
+  "message": "Nur Audio"
+ },
+ "bestQuality": {
+  "message": "Beste Qualität"
+ },
+ "thisVideo": {
+  "message": "Dieses Video"
+ },
+ "viaYtdlp": {
+  "message": "Diese Seite mit yt-dlp herunterladen (beste Qualität)"
+ },
+ "noStreamYtdlp": {
+  "message": "Noch kein Videostream erkannt – yt-dlp versuchen:"
  }
 }

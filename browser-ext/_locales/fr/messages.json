@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "Connexion..."
+ },
+ "pickQuality": {
+  "message": "Choisir la qualité à télécharger"
+ },
+ "audioOnly": {
+  "message": "Audio seul"
+ },
+ "bestQuality": {
+  "message": "Meilleure qualité"
+ },
+ "thisVideo": {
+  "message": "Cette vidéo"
+ },
+ "viaYtdlp": {
+  "message": "Télécharger cette page avec yt-dlp (meilleure qualité)"
+ },
+ "noStreamYtdlp": {
+  "message": "Aucun flux vidéo détecté – essayer yt-dlp :"
  }
 }

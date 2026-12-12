@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "Menghubungkan..."
+ },
+ "pickQuality": {
+  "message": "Pilih kualitas untuk diunduh"
+ },
+ "audioOnly": {
+  "message": "Audio saja"
+ },
+ "bestQuality": {
+  "message": "Kualitas terbaik"
+ },
+ "thisVideo": {
+  "message": "Video ini"
+ },
+ "viaYtdlp": {
+  "message": "Unduh halaman ini dengan yt-dlp (kualitas terbaik)"
+ },
+ "noStreamYtdlp": {
+  "message": "Belum ada stream video – coba yt-dlp:"
  }
 }

@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "正在連線..."
+ },
+ "pickQuality": {
+  "message": "選擇要下載的畫質"
+ },
+ "audioOnly": {
+  "message": "僅音訊"
+ },
+ "bestQuality": {
+  "message": "最佳畫質"
+ },
+ "thisVideo": {
+  "message": "此影片"
+ },
+ "viaYtdlp": {
+  "message": "用 yt-dlp 下載此頁面（最佳畫質）"
+ },
+ "noStreamYtdlp": {
+  "message": "尚未偵測到影片串流 – 試試 yt-dlp："
  }
 }

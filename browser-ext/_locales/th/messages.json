@@ -70,5 +70,23 @@
  },
  "connecting": {
   "message": "กำลังเชื่อมต่อ..."
+ },
+ "pickQuality": {
+  "message": "เลือกคุณภาพที่จะดาวน์โหลด"
+ },
+ "audioOnly": {
+  "message": "เสียงเท่านั้น"
+ },
+ "bestQuality": {
+  "message": "คุณภาพดีที่สุด"
+ },
+ "thisVideo": {
+  "message": "วิดีโอนี้"
+ },
+ "viaYtdlp": {
+  "message": "ดาวน์โหลดหน้านี้ด้วย yt-dlp (คุณภาพดีที่สุด)"
+ },
+ "noStreamYtdlp": {
+  "message": "ยังไม่พบสตรีมวิดีโอ – ลอง yt-dlp:"
  }
 }
