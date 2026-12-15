@@ -74,6 +74,97 @@ pub fn split_ext(name: &str) -> (&str, &str) {
     }
 }
 
+/// The extension of a file name ("zip"), if it looks like a real one: 1-8 ASCII letters
+/// or digits, at least one of them a letter ("Ubuntu 22.04" has none).
+pub fn ext_of(name: &str) -> Option<&str> {
+    let ext = split_ext(name).1.strip_prefix('.')?;
+    let ok = (1..=8).contains(&ext.len())
+        && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        && ext.chars().any(|c| c.is_ascii_alphabetic());
+    ok.then_some(ext)
+}
+
+/// Usual file extension for a `Content-Type` (parameters ignored). None for generic
+/// binary types, which say nothing about the file.
+pub fn ext_for_mime(mime: &str) -> Option<&'static str> {
+    let m = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    Some(match m.as_str() {
+        "application/pdf" => "pdf",
+        "application/zip" | "application/x-zip-compressed" | "application/x-zip" => "zip",
+        "application/x-rar-compressed" | "application/vnd.rar" | "application/x-rar" => "rar",
+        "application/x-7z-compressed" => "7z",
+        "application/gzip" | "application/x-gzip" => "gz",
+        "application/x-tar" => "tar",
+        "application/x-bzip2" => "bz2",
+        "application/x-xz" => "xz",
+        "application/x-msdownload" | "application/x-msdos-program" | "application/vnd.microsoft.portable-executable" | "application/x-dosexec" => "exe",
+        "application/x-msi" | "application/x-ms-installer" => "msi",
+        "application/vnd.android.package-archive" => "apk",
+        "application/x-iso9660-image" => "iso",
+        "application/x-apple-diskimage" => "dmg",
+        "application/vnd.debian.binary-package" => "deb",
+        "application/x-rpm" => "rpm",
+        "application/java-archive" => "jar",
+        "application/json" => "json",
+        "application/xml" | "text/xml" => "xml",
+        "application/msword" => "doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => "docx",
+        "application/vnd.ms-excel" => "xls",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => "xlsx",
+        "application/vnd.ms-powerpoint" => "ppt",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" => "pptx",
+        "application/epub+zip" => "epub",
+        "application/x-bittorrent" => "torrent",
+        "application/x-shockwave-flash" => "swf",
+        "application/x-mpegurl" | "application/vnd.apple.mpegurl" | "audio/mpegurl" => "m3u8",
+        "video/mp4" => "mp4",
+        "video/webm" => "webm",
+        "video/x-matroska" => "mkv",
+        "video/x-msvideo" => "avi",
+        "video/quicktime" => "mov",
+        "video/x-flv" => "flv",
+        "video/x-ms-wmv" => "wmv",
+        "video/mpeg" => "mpg",
+        "video/mp2t" => "ts",
+        "video/3gpp" => "3gp",
+        "audio/mpeg" | "audio/mp3" => "mp3",
+        "audio/mp4" | "audio/x-m4a" => "m4a",
+        "audio/aac" => "aac",
+        "audio/ogg" => "ogg",
+        "audio/opus" => "opus",
+        "audio/wav" | "audio/x-wav" | "audio/wave" => "wav",
+        "audio/flac" | "audio/x-flac" => "flac",
+        "audio/webm" => "weba",
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/svg+xml" => "svg",
+        "image/bmp" => "bmp",
+        "image/x-icon" | "image/vnd.microsoft.icon" => "ico",
+        "image/avif" => "avif",
+        "image/tiff" => "tif",
+        "text/plain" => "txt",
+        "text/html" => "html",
+        "text/css" => "css",
+        "text/csv" => "csv",
+        "text/javascript" | "application/javascript" => "js",
+        "font/ttf" => "ttf",
+        "font/otf" => "otf",
+        "font/woff" => "woff",
+        "font/woff2" => "woff2",
+        _ => return None,
+    })
+}
+
+/// `name` with the extension of `mime` appended when it has none.
+pub fn with_mime_ext(name: String, mime: Option<&str>) -> String {
+    match mime.and_then(ext_for_mime) {
+        Some(ext) if ext_of(&name).is_none() => format!("{name}.{ext}"),
+        _ => name,
+    }
+}
+
 /// Returns `dir/name`, or `dir/name (2).ext`... when the file (or its partial file) exists
 /// or `taken` reports the path as used by another task.
 pub fn unique_path(dir: &Path, name: &str, taken: impl Fn(&Path) -> bool) -> PathBuf {
@@ -151,6 +242,18 @@ mod tests {
     fn url_names() {
         assert_eq!(filename_from_url("https://h/x/My%20File.rar?x=1").as_deref(), Some("My File.rar"));
         assert_eq!(filename_from_url("https://h/"), None);
+    }
+
+    #[test]
+    fn extensions() {
+        assert_eq!(ext_of("a.zip"), Some("zip"));
+        assert_eq!(ext_of("getfile"), None);
+        assert_eq!(ext_of("Ubuntu 22.04"), None);
+        assert_eq!(ext_of(".hidden"), None);
+        assert_eq!(with_mime_ext("getfile".into(), Some("application/pdf; charset=binary")), "getfile.pdf");
+        assert_eq!(with_mime_ext("a.zip".into(), Some("application/pdf")), "a.zip");
+        assert_eq!(with_mime_ext("blob".into(), Some("application/octet-stream")), "blob");
+        assert_eq!(with_mime_ext("blob".into(), None), "blob");
     }
 
     #[test]

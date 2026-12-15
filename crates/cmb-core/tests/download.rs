@@ -43,10 +43,21 @@ async fn server(data: Arc<Vec<u8>>) -> String {
                         ("206 Partial Content", &data[a..end], format!("Content-Range: bytes {a}-{}/{total}\r\nAccept-Ranges: bytes\r\n", end - 1))
                     }
                     ("/file.bin" | "/slow.bin" | "/norange.bin", _) => ("200 OK", &data[..], String::new()),
+                    // No extension anywhere but in Content-Type.
+                    ("/getfile", _) => ("200 OK", &data[..1000], "X-Type: application/pdf\r\n".to_string()),
+                    // The real name only comes from Content-Disposition.
+                    ("/dl/abc123", _) => ("200 OK", &data[..1000], "Content-Disposition: attachment; filename=\"report.zip\"\r\n".to_string()),
                     _ => ("404 Not Found", &data[..0], String::new()),
                 };
+                let (ctype, extra) = match extra.strip_prefix("X-Type: ") {
+                    Some(rest) => {
+                        let (t, more) = rest.split_once("\r\n").unwrap();
+                        (t.to_string(), more.to_string())
+                    }
+                    None => ("application/octet-stream".to_string(), extra),
+                };
                 let head = format!(
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nETag: \"v1\"\r\n{extra}Connection: close\r\n\r\n",
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nContent-Type: {ctype}\r\nETag: \"v1\"\r\n{extra}Connection: close\r\n\r\n",
                     body.len()
                 );
                 if s.write_all(head.as_bytes()).await.is_err() { return; }
@@ -332,4 +343,40 @@ async fn ftp_multi_connection_download() {
     assert_eq!(got.len(), data.len());
     assert!(got == *data);
     assert!(m.task(t.id).unwrap().resumable);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn extension_from_content_type() {
+    let base = server(data()).await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = Manager::with_dir(tokio::runtime::Handle::current(), tmp.path().join("cfg"));
+    let mut rx = m.subscribe();
+    let id = add(&m, format!("{base}/getfile?id=5"), tmp.path());
+    assert_eq!(wait_for(&mut rx, id, &[Status::Completed, Status::Error], 30).await, Status::Completed);
+    let t = m.task(id).unwrap();
+    assert_eq!(t.file_name, "getfile.pdf");
+    assert!(t.final_path().exists());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn server_name_replaces_name_guessed_from_url() {
+    let base = server(data()).await;
+    let tmp = tempfile::tempdir().unwrap();
+    let m = Manager::with_dir(tokio::runtime::Handle::current(), tmp.path().join("cfg"));
+    let mut rx = m.subscribe();
+    // The browser extension sends the last URL segment as the name when it knows nothing better.
+    let id = m
+        .add(AddRequest {
+            url: format!("{base}/dl/abc123"),
+            file_name: Some("abc123".into()),
+            save_dir: Some(tmp.path().to_path_buf()),
+            start: true,
+            ..Default::default()
+        })
+        .unwrap()
+        .id;
+    assert_eq!(wait_for(&mut rx, id, &[Status::Completed, Status::Error], 30).await, Status::Completed);
+    let t = m.task(id).unwrap();
+    assert_eq!(t.file_name, "report.zip");
+    assert!(t.final_path().exists());
 }

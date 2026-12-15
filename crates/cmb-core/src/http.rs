@@ -132,6 +132,8 @@ pub async fn probe(client: &Client, url: &str, params: &ReqParams) -> Result<Pro
         .or_else(|| util::filename_from_url(&final_url))
         .or_else(|| util::filename_from_url(url));
     let mime = header_str(&resp, header::CONTENT_TYPE).map(|m| m.split(';').next().unwrap_or("").trim().to_string());
+    // Links such as `/download?id=5` carry no extension: take it from Content-Type.
+    let file_name = file_name.map(|n| util::with_mime_ext(n, mime.as_deref()));
     let info = ProbeInfo {
         final_url,
         size,

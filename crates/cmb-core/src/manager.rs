@@ -277,15 +277,15 @@ impl Manager {
         if !matches!(parsed.scheme(), "http" | "https" | "ftp") {
             return Err(Error::BadUrl(format!("giao thức {} chưa được hỗ trợ", parsed.scheme())));
         }
-        let auto_name = req.file_name.as_deref().map_or(true, str::is_empty);
-        let mut name = req
-            .file_name
-            .as_deref()
-            .filter(|s| !s.is_empty())
-            .map(util::sanitize_filename)
-            .or_else(|| util::filename_from_url(&url))
-            .unwrap_or_else(|| "download".into());
-        if req.kind != DownloadKind::File {
+        let url_name = util::filename_from_url(&url);
+        let given = req.file_name.as_deref().map(util::sanitize_filename).filter(|s| !s.is_empty());
+        // A name that is only the last URL segment (what the browser extension sends when it
+        // knows nothing better) is a guess too: the server's name replaces it.
+        let auto_name = given.is_none() || given == url_name;
+        let mut name = given.or(url_name).unwrap_or_else(|| "download".into());
+        if req.kind == DownloadKind::File {
+            name = util::with_mime_ext(name, req.mime.as_deref());
+        } else {
             let (stem, ext) = util::split_ext(&name);
             if ext.is_empty() || ext.eq_ignore_ascii_case(".m3u8") || ext.eq_ignore_ascii_case(".m3u") {
                 name = format!("{stem}.mp4");
@@ -862,9 +862,21 @@ impl Manager {
         }
 
         // Use the server's file name for downloads whose name was guessed from the URL.
+        // A name chosen by the user keeps its stem but gets an extension when it has none.
         let mut new_name = None;
-        if fresh && t.auto_name && t.downloaded == 0 {
-            if let Some(n) = info.file_name.as_ref().filter(|n| **n != t.file_name) {
+        if fresh && t.downloaded == 0 {
+            let wanted = if t.auto_name {
+                info.file_name.clone()
+            } else if util::ext_of(&t.file_name).is_none() {
+                info.file_name
+                    .as_deref()
+                    .and_then(util::ext_of)
+                    .or_else(|| info.mime.as_deref().and_then(util::ext_for_mime))
+                    .map(|ext| format!("{}.{ext}", t.file_name))
+            } else {
+                None
+            };
+            if let Some(n) = wanted.as_ref().filter(|n| **n != t.file_name) {
                 let taken: Vec<PathBuf> = self.tasks().iter().filter(|o| o.id != id).map(Task::final_path).collect();
                 let p = util::unique_path(&t.save_dir, n, |p| taken.iter().any(|x| x == p));
                 new_name = Some(p.file_name().unwrap().to_string_lossy().into_owned());
