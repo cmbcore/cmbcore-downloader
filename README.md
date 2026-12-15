@@ -44,7 +44,7 @@ CMBCore Downloader splits each file into multiple connections with dynamic segme
 | ⏯️ **Pause and resume** | Continue where you stopped, even after closing the app or restarting Windows |
 | 🔗 **Expired-link refresh** | When a link expires (401/403/404/410 or a changed file), keep the downloaded part, reopen the source page and continue with the new link and cookies |
 | 🎬 **Video capture** | "Download this video" button on web pages with a quality menu (1080p, 720p... audio only). HLS (m3u8, AES-128, fMP4, separate audio renditions) and DASH (video + audio), merged to MP4 with ffmpeg |
-| ▶️ **YouTube and video sites** | YouTube (2160p/1440p/1080p..., audio only) and 1000+ sites via yt-dlp: streams are resolved by yt-dlp and downloaded in segments over multiple connections, with pause/resume and fresh links on every start. yt-dlp is downloaded on first use and kept up to date in the background |
+| ▶️ **YouTube and video sites** | YouTube (2160p/1440p/1080p..., audio only) and 1000+ sites via yt-dlp: streams are resolved by yt-dlp and downloaded in segments over multiple connections, with pause/resume and fresh links on every start. yt-dlp is downloaded on first use and kept up to date in the background; ffmpeg is downloaded automatically too |
 | 🕵️ **Smart stream detection** | Reads the playlist the page's player actually plays (works when sites encrypt their playlist), unwraps segments disguised as images, skips pre-roll ads and ad breaks, ignores subtitle and trick-play playlists, recovers whole files from ranged requests (Facebook-style) |
 | 🌐 **Browser integration** | Chrome/Edge extension: capture by file type, Alt-click to bypass, context menus, skip list |
 | 🗂️ **Queues and scheduler** | Multiple queues with their own schedule, concurrency and order; exit, sleep, hibernate or shut down when done |
@@ -80,7 +80,7 @@ CMBCore Downloader runs on Windows 10 and 11 (WebView2 is already included).
 **Tips**
 - Hold **Alt** while clicking a link to let the browser download it instead.
 - To grab a video, hover it and click **Download this video**, or use the extension popup. When no stream is detected, **Download this page with yt-dlp** sends the page (with its cookies) to yt-dlp.
-- For MP4 output from HLS, and to merge audio and video (DASH, HLS with separate audio, YouTube), put `ffmpeg.exe` next to `cmb-app.exe`, on `PATH`, or set its path in **Options**.
+- ffmpeg (MP4 output from HLS, merging audio and video for DASH, HLS with separate audio and YouTube) is downloaded automatically into `%APPDATA%\CMBCore Downloader\tools\ffmpeg` when none is found. A `ffmpeg.exe` next to `cmb-app.exe`, on `PATH`, or set in **Options → General** is used instead.
 - yt-dlp is managed automatically in `%APPDATA%\CMBCore Downloader\tools`; to use your own copy, set its path in **Options → General**.
 - After updating the extension, click **Reload** in `chrome://extensions` and refresh the open video tabs.
 

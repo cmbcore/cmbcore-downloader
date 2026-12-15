@@ -102,7 +102,7 @@
  "Làm mới": "Atualizar",
  "Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).": "Instalar a extensão: abra <code>chrome://extensions</code> (ou <code>edge://extensions</code>), ative o <b>Modo do desenvolvedor</b>, escolha <b>Carregar sem compactação</b> e selecione a pasta da extensão.<br>Segure <b>Alt</b> ao clicar em um link para o navegador baixá-lo (sem o CMBCore).",
  "Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):": "Não capturar estes endereços (um padrão por linha, * permitido; ex.: <code>*.update.microsoft.com/*</code>):",
- "Để trống: tự tìm ffmpeg.exe cạnh ứng dụng hoặc trong PATH": "Vazio: procurar ffmpeg.exe ao lado do aplicativo ou no PATH",
+ "Để trống: dùng ffmpeg.exe cạnh ứng dụng hoặc trong PATH, nếu không có sẽ tự tải về": "Vazio: usar o ffmpeg.exe ao lado do aplicativo ou no PATH; se não houver, baixar automaticamente",
  "http://10.0.0.1:3128 hoặc socks5://127.0.0.1:1080": "http://10.0.0.1:3128 ou socks5://127.0.0.1:1080",
  "Tùy chọn": "Opções",
  "Tích hợp trình duyệt": "Integração com o navegador",
@@ -446,5 +446,7 @@
  "Đang tải âm thanh ({0}/{1})...": "Baixando áudio ({0}/{1})...",
  "Đang tải luồng {0}/{1}...": "Baixando fluxo {0}/{1}...",
  "Đang ghép hình và âm thanh...": "Juntando vídeo e áudio...",
+ "Đang tải ffmpeg ({0}%)...": "Baixando o ffmpeg ({0}%)...",
+ "Đang tải ffmpeg...": "Baixando o ffmpeg...",
  "Âm thanh": "Áudio"
 }

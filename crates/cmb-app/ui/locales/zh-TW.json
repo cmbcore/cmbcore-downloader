@@ -102,7 +102,7 @@
  "Làm mới": "重新整理",
  "Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).": "安裝擴充功能：開啟 <code>chrome://extensions</code>（或 <code>edge://extensions</code>），開啟<b>開發者模式</b>，選擇<b>載入未封裝項目</b>，然後選擇擴充功能資料夾。<br>點選連結時按住 <b>Alt</b> 鍵可讓瀏覽器自行下載（不交給 CMBCore）。",
  "Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):": "不捕獲以下地址（每行一個模式，可用 *；例如 <code>*.update.microsoft.com/*</code>）：",
- "Để trống: tự tìm ffmpeg.exe cạnh ứng dụng hoặc trong PATH": "留空：自動在程式旁邊或 PATH 中查詢 ffmpeg.exe",
+ "Để trống: dùng ffmpeg.exe cạnh ứng dụng hoặc trong PATH, nếu không có sẽ tự tải về": "留空：使用程式旁邊或 PATH 中的 ffmpeg.exe，若沒有則自動下載",
  "http://10.0.0.1:3128 hoặc socks5://127.0.0.1:1080": "http://10.0.0.1:3128 或 socks5://127.0.0.1:1080",
  "Tùy chọn": "選項",
  "Tích hợp trình duyệt": "瀏覽器整合",
@@ -446,5 +446,7 @@
  "Đang tải âm thanh ({0}/{1})...": "正在下載音訊 ({0}/{1})...",
  "Đang tải luồng {0}/{1}...": "正在下載串流 {0}/{1}...",
  "Đang ghép hình và âm thanh...": "正在合併影像和音訊...",
+ "Đang tải ffmpeg ({0}%)...": "正在下載 ffmpeg（{0}%）...",
+ "Đang tải ffmpeg...": "正在下載 ffmpeg...",
  "Âm thanh": "音訊"
 }

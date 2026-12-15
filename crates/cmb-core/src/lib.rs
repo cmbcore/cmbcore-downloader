@@ -8,6 +8,7 @@ pub mod ftp;
 pub mod grabber;
 pub mod engine;
 pub mod error;
+pub mod ffmpeg;
 pub mod hls;
 pub mod http;
 pub mod limiter;

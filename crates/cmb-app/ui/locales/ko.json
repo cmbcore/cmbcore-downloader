@@ -102,7 +102,7 @@
  "Làm mới": "새로 고침",
  "Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).": "확장 프로그램 설치: <code>chrome://extensions</code>(또는 <code>edge://extensions</code>)를 열고 <b>개발자 모드</b>를 켠 다음 <b>압축해제된 확장 프로그램을 로드합니다</b>를 선택하고 확장 프로그램 폴더를 고르세요.<br>링크를 클릭할 때 <b>Alt</b> 키를 누르고 있으면 브라우저가 직접 다운로드합니다(CMBCore로 넘기지 않음).",
  "Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):": "다음 주소는 가로채지 않음(한 줄에 패턴 하나, * 사용 가능, 예: <code>*.update.microsoft.com/*</code>):",
- "Để trống: tự tìm ffmpeg.exe cạnh ứng dụng hoặc trong PATH": "비워 두기: 앱 옆이나 PATH에서 ffmpeg.exe를 자동으로 찾음",
+ "Để trống: dùng ffmpeg.exe cạnh ứng dụng hoặc trong PATH, nếu không có sẽ tự tải về": "비워 두기: 앱 옆이나 PATH의 ffmpeg.exe를 사용하고, 없으면 자동으로 다운로드",
  "http://10.0.0.1:3128 hoặc socks5://127.0.0.1:1080": "http://10.0.0.1:3128 또는 socks5://127.0.0.1:1080",
  "Tùy chọn": "옵션",
  "Tích hợp trình duyệt": "브라우저 연동",
@@ -446,5 +446,7 @@
  "Đang tải âm thanh ({0}/{1})...": "오디오 다운로드 중 ({0}/{1})...",
  "Đang tải luồng {0}/{1}...": "스트림 {0}/{1} 다운로드 중...",
  "Đang ghép hình và âm thanh...": "영상과 오디오를 합치는 중...",
+ "Đang tải ffmpeg ({0}%)...": "ffmpeg 다운로드 중 ({0}%)...",
+ "Đang tải ffmpeg...": "ffmpeg 다운로드 중...",
  "Âm thanh": "오디오"
 }

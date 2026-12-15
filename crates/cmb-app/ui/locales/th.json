@@ -102,7 +102,7 @@
  "Làm mới": "รีเฟรช",
  "Cài extension: mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), bật <b>Developer mode</b>, chọn <b>Load unpacked</b> rồi chọn thư mục extension.<br>Giữ phím <b>Alt</b> khi bấm liên kết để trình duyệt tự tải (không chuyển sang CMBCore).": "ติดตั้งส่วนขยาย: เปิด <code>chrome://extensions</code> (หรือ <code>edge://extensions</code>) เปิด <b>โหมดนักพัฒนาซอฟต์แวร์</b> เลือก <b>โหลดส่วนขยายที่คลายการบีบอัด</b> แล้วเลือกโฟลเดอร์ส่วนขยาย<br>กด <b>Alt</b> ค้างไว้ขณะคลิกลิงก์เพื่อให้เบราว์เซอร์ดาวน์โหลดเอง (ไม่ส่งให้ CMBCore)",
  "Không bắt tải các địa chỉ sau (mỗi dòng một mẫu, dùng *; ví dụ <code>*.update.microsoft.com/*</code>):": "ไม่ดักจับที่อยู่ต่อไปนี้ (บรรทัดละหนึ่งรูปแบบ ใช้ * ได้ เช่น <code>*.update.microsoft.com/*</code>):",
- "Để trống: tự tìm ffmpeg.exe cạnh ứng dụng hoặc trong PATH": "เว้นว่าง: ค้นหา ffmpeg.exe ข้างโปรแกรมหรือใน PATH",
+ "Để trống: dùng ffmpeg.exe cạnh ứng dụng hoặc trong PATH, nếu không có sẽ tự tải về": "เว้นว่าง: ใช้ ffmpeg.exe ข้างโปรแกรมหรือใน PATH หากไม่มีจะดาวน์โหลดให้อัตโนมัติ",
  "http://10.0.0.1:3128 hoặc socks5://127.0.0.1:1080": "http://10.0.0.1:3128 หรือ socks5://127.0.0.1:1080",
  "Tùy chọn": "ตัวเลือก",
  "Tích hợp trình duyệt": "การเชื่อมต่อเบราว์เซอร์",
@@ -446,5 +446,7 @@
  "Đang tải âm thanh ({0}/{1})...": "กำลังดาวน์โหลดเสียง ({0}/{1})...",
  "Đang tải luồng {0}/{1}...": "กำลังดาวน์โหลดสตรีม {0}/{1}...",
  "Đang ghép hình và âm thanh...": "กำลังรวมภาพและเสียง...",
+ "Đang tải ffmpeg ({0}%)...": "กำลังดาวน์โหลด ffmpeg ({0}%)...",
+ "Đang tải ffmpeg...": "กำลังดาวน์โหลด ffmpeg...",
  "Âm thanh": "เสียง"
 }

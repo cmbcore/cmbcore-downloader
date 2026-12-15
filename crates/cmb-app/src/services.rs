@@ -14,7 +14,11 @@ pub fn start(app: &AppHandle) {
     clipboard_monitor(app.clone());
     // Fetch or update yt-dlp in the background (YouTube downloads).
     let mgr = app.state::<AppState>().mgr.clone();
-    tauri::async_runtime::spawn(async move { mgr.prepare_ytdlp().await });
+    // Then ffmpeg (merging video + audio), when none is installed.
+    tauri::async_runtime::spawn(async move {
+        mgr.prepare_ytdlp().await;
+        mgr.prepare_ffmpeg().await;
+    });
 }
 
 pub fn ext_config(app: &AppHandle) -> ExtConfig {

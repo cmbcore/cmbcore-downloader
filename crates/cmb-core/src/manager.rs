@@ -970,6 +970,39 @@ impl Manager {
         }
     }
 
+    /// Make sure ffmpeg is available, downloading the managed copy (background, at start-up).
+    pub async fn prepare_ffmpeg(&self) {
+        let s = self.settings();
+        if let Err(e) = crate::ffmpeg::ensure(&self.client(), &s.ffmpeg_path, |_, _| {}).await {
+            tracing::warn!("{e}");
+        }
+    }
+
+    /// ffmpeg for download `id`, fetching the managed copy when none is found (shown in
+    /// the task's status as "ffmpeg:<percent>"). `None`: the download was cancelled.
+    async fn ensure_ffmpeg(&self, id: u64, token: &CancellationToken) -> Option<Result<PathBuf>> {
+        let s = self.settings();
+        if let Some(p) = crate::ffmpeg::find(&s.ffmpeg_path) {
+            return Some(Ok(p));
+        }
+        let prev = self.task(id).and_then(|t| t.note);
+        self.update_emit(id, |t| t.note = Some("ffmpeg".into()));
+        let client = self.client();
+        let mut last = (Instant::now(), u64::MAX);
+        let res = tokio::select! {
+            _ = token.cancelled() => None,
+            r = crate::ffmpeg::ensure(&client, &s.ffmpeg_path, |got, total| {
+                let pct = total.filter(|t| *t > 0).map_or(0, |t| got * 100 / t);
+                if pct != last.1 && last.0.elapsed() >= Duration::from_millis(300) {
+                    last = (Instant::now(), pct);
+                    self.update_emit(id, |t| t.note = Some(format!("ffmpeg:{pct}")));
+                }
+            }) => Some(r),
+        };
+        self.update_emit(id, |t| t.note = prev);
+        res
+    }
+
     /// A video page (YouTube...) through yt-dlp. yt-dlp resolves the streams; plain HTTPS
     /// streams are then fetched by our multi-connection engine (segments, like a normal
     /// file) and merged with ffmpeg. Anything else is left to yt-dlp itself.
@@ -1260,7 +1293,10 @@ impl Manager {
         if n == 1 {
             std::fs::rename(&paths[0], &dest)?;
         } else {
-            let ff = hls::find_ffmpeg(&s.ffmpeg_path).ok_or_else(|| Error::Other("Cần ffmpeg để ghép video và âm thanh (Tùy chọn → Chung → ffmpeg)".into()))?;
+            let ff = match self.ensure_ffmpeg(id, token).await {
+                None => return Ok(Outcome::Cancelled),
+                Some(r) => r?,
+            };
             let inputs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
             hls::remux_many(&ff, &inputs, &dest).await?;
             for p in &paths {
@@ -1286,7 +1322,15 @@ impl Manager {
         let t = self.task(id).ok_or(Error::NotFound(id))?;
         let target = t.final_path();
         let estimate = t.size;
-        let ffmpeg = hls::find_ffmpeg(&s.ffmpeg_path);
+        // yt-dlp merges video + audio itself, with our ffmpeg (fetched if needed).
+        let ffmpeg = match self.ensure_ffmpeg(id, token).await {
+            None => return Ok(Outcome::Cancelled),
+            Some(Ok(p)) => Some(p),
+            Some(Err(e)) => {
+                tracing::warn!("download {id}: {e}");
+                None
+            }
+        };
         let rate_limit = if s.speed_limit_enabled { s.speed_limit_kbps * 1024 } else { 0 };
         self.update_emit(id, |t| t.resumable = true);
         let mut streams: Vec<(String, u64, Option<u64>)> = vec![];
@@ -1425,7 +1469,14 @@ impl Manager {
         let out = out?;
         if out == Outcome::Completed {
             self.update_emit(id, |t| t.status = Status::Assembling);
-            let ff = hls::find_ffmpeg(&s.ffmpeg_path);
+            let ff = match self.ensure_ffmpeg(id, &token).await {
+                None => return Ok(Outcome::Cancelled),
+                Some(Ok(p)) => Some(p),
+                Some(Err(e)) => {
+                    tracing::warn!("download {id}: {e}");
+                    None
+                }
+            };
             if tracks.len() == 1 {
                 match ff {
                     Some(ff) => self.finish_file(id, &tracks[0].path, Some(ff)).await?,

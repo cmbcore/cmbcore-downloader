@@ -33,7 +33,7 @@
 - **Làm mới liên kết hết hạn**: khi máy chủ từ chối link cũ (401/403/404/410, hoặc file đã thay đổi), app giữ nguyên phần đã tải, mở trang nguồn và chờ người dùng bấm tải lại. Extension bắt link và cookie mới, app ghép vào đúng file rồi tải tiếp.
 - **Giao diện**: thanh công cụ (Thêm URL, Tiếp tục, Dừng, Dừng tất cả, Xóa, Xóa hoàn tất, Tùy chọn, Lập lịch, Hàng đợi), cây danh mục, danh sách tải, menu chuột phải, hộp thoại Thông tin tập tin, cửa sổ tiến trình có thanh phân đoạn theo từng kết nối, hộp thoại Tải hoàn tất, Tải hàng loạt, Lập lịch, khay hệ thống, theo dõi clipboard, kéo thả liên kết.
 - **Giao thức**: HTTP/HTTPS, FTP (tải tiếp + đa kết nối), HLS (AES-128, fMP4, âm thanh tách riêng), DASH (video + âm thanh, ghép bằng ffmpeg). Proxy hệ thống/HTTP/SOCKS5, đăng nhập theo trang.
-- **YouTube và các trang video**: nút **Tải video này** có menu chọn chất lượng (2160p…144p, chỉ âm thanh). YouTube và hơn 1000 trang khác được phân giải bằng [yt-dlp](https://github.com/yt-dlp/yt-dlp), sau đó lõi CMBCore tải chia đoạn đa kết nối, tạm dừng/tải tiếp được, mỗi lần chạy lấy link mới. yt-dlp được tự tải về khi cần và tự cập nhật ngầm.
+- **YouTube và các trang video**: nút **Tải video này** có menu chọn chất lượng (2160p…144p, chỉ âm thanh). YouTube và hơn 1000 trang khác được phân giải bằng [yt-dlp](https://github.com/yt-dlp/yt-dlp), sau đó lõi CMBCore tải chia đoạn đa kết nối, tạm dừng/tải tiếp được, mỗi lần chạy lấy link mới. yt-dlp và ffmpeg được tự tải về khi cần (yt-dlp tự cập nhật ngầm).
 - **Bắt video thông minh**: đọc playlist mà player của trang đang phát (kể cả khi trang mã hóa playlist), tự bóc các đoạn video ngụy trang thành ảnh, bỏ qua video quảng cáo đầu phim và đoạn quảng cáo chèn giữa, bỏ playlist phụ đề, lấy link cả file từ các request chia khúc (kiểu Facebook). Khi không bắt được luồng nào, mục **Tải trang này bằng yt-dlp** gửi trang (kèm cookie) cho yt-dlp.
 - **Hàng đợi & lập lịch**: nhiều hàng đợi, mỗi hàng đợi có lịch riêng (hằng ngày hoặc một lần), số file tải cùng lúc, sắp xếp thứ tự, việc làm khi xong (thoát/ngủ/tắt máy).
 - **Site Grabber**: quét trang theo độ sâu, giới hạn máy chủ/thư mục, lọc kiểu tập tin, chọn rồi tải hoặc đưa vào hàng đợi. Gọi từ menu chuột phải trên trang web.
@@ -79,7 +79,7 @@ Giữ **Alt** khi bấm liên kết để trình duyệt tự tải. Tải video
 
 ## Ghi chú
 - Video có DRM (Widevine/PlayReady, SAMPLE-AES) không tải được (cố ý). Luồng trực tiếp (live) chưa hỗ trợ.
-- Để có file MP4 từ HLS (và bắt buộc khi cần ghép hình và tiếng: DASH, HLS có âm thanh riêng, YouTube), đặt `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn. Nếu không có ffmpeg, video HLS được lưu dạng `.ts`.
+- ffmpeg (để có file MP4 từ HLS và ghép hình với tiếng: DASH, HLS có âm thanh riêng, YouTube) được app tự tải về `%APPDATA%\CMBCore Downloader\tools\ffmpeg` khi máy chưa có. Nếu đã có `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn → Chung thì dùng bản đó.
 - yt-dlp được app tự quản lý trong `%APPDATA%\CMBCore Downloader\tools`; muốn dùng bản riêng thì khai báo đường dẫn trong Tùy chọn → Chung.
 - Trang cần đăng nhập: hãy đăng nhập trên trình duyệt, extension gửi cookie của trang cho app (riêng YouTube thì không).
 - Thêm/sửa bản dịch: khóa là chuỗi tiếng Việt gốc, bản dịch nằm ở `crates/cmb-app/ui/locales/<mã>.json` (giữ nguyên `{0}`, `{1}` và thẻ HTML; test `every_locale_parses_and_keeps_placeholders` kiểm tra). Chuỗi của extension ở `browser-ext/_locales/<mã>/messages.json`.

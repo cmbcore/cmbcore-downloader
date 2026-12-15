@@ -528,20 +528,9 @@ pub async fn run_tracks(ctx: Arc<HlsCtx>, tracks: Vec<Track>, shared: Arc<HlsSha
     Ok(Outcome::Completed)
 }
 
-/// Locate ffmpeg: explicit setting, next to our exe, then PATH.
+/// Locate ffmpeg without downloading it (see [`crate::ffmpeg::find`]).
 pub fn find_ffmpeg(configured: &str) -> Option<PathBuf> {
-    if !configured.is_empty() && Path::new(configured).exists() {
-        return Some(configured.into());
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        let p = exe.with_file_name("ffmpeg.exe");
-        if p.exists() {
-            return Some(p);
-        }
-    }
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths).map(|d| d.join("ffmpeg.exe")).find(|p| p.exists())
-    })
+    crate::ffmpeg::find(configured)
 }
 
 /// Copy streams from the downloaded TS into an MP4 container.

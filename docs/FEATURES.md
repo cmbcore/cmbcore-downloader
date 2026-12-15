@@ -17,6 +17,7 @@ Ký hiệu: ✅ đã xong · ⏸ hoãn · ⬜ chưa làm.
 | ✅ | Tải video DASH (.mpd) | video + audio, ghép bằng ffmpeg |
 | ✅ | YouTube và >1000 trang qua yt-dlp | yt-dlp phân giải link, lõi CMBCore tải chia đoạn đa kết nối, tạm dừng/tải tiếp; luồng khác (HLS...) để yt-dlp tự tải |
 | ✅ | yt-dlp tự tải về và tự cập nhật ngầm | `%APPDATA%\CMBCore Downloader\tools`, `-U` tối đa 1 lần/ngày, cập nhật ngay khi gặp lỗi trích xuất |
+| ✅ | ffmpeg tự tải về khi chưa có | `tools\ffmpeg` (bản của yt-dlp, dự phòng gyan.dev); tải ngầm lúc khởi động và khi cần ghép, hiện tiến độ "Đang tải ffmpeg (x%)"; ưu tiên đường dẫn trong Tùy chọn, ffmpeg cạnh app, PATH |
 | ✅ | Giao thức FTP (tải tiếp bằng REST, đa kết nối) | |
 | ✅ | Proxy: hệ thống / HTTP / SOCKS5, có xác thực | |
 | ✅ | Đăng nhập theo trang (Site logins: mẫu URL → user/pass) | Basic auth |
