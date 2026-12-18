@@ -214,6 +214,19 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+/// Length of the media element playing `src`, 0 when unknown.
+async function durationOf(tabId, frameId, src) {
+  try {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId] }, args: [src],
+      func: (s) => [...document.querySelectorAll("video, audio")].find((v) => v.currentSrc === s || v.src === s)?.duration || 0,
+    });
+    return +r?.result || 0;
+  } catch {
+    return 0;
+  }
+}
+
 function collectLinks(selectedOnly) {
   let anchors;
   if (selectedOnly) {
@@ -234,7 +247,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (isYouTube(info.pageUrl || tab?.url) || isYouTube(info.frameUrl)) {
       const { options, info: yt } = await youTubeOptions(tab.id, info.frameId || 0, null);
       if (options.length) downloadYouTube(yt, options[0], tab);
-    } else if (/^https?:/i.test(src) && !isAd(src)) {
+      return;
+    }
+    const declared = await collectDeclared(tab, info.frameId || 0);
+    const duration = declared.streams.length ? await durationOf(tab.id, info.frameId || 0, src) : 0;
+    if (/^https?:/i.test(src) && !isAd(src) && !isPreroll(src, duration, declared)) {
       sendDownload({ url: src, referer: info.pageUrl, filename: nameFromUrl(src) || `${safeTitle(tab?.title)}.mp4` });
     } else {
       // blob: source (MSE player): the best stream detected for this tab, else yt-dlp.
@@ -314,7 +331,7 @@ function addMedia(tabId, item) {
 }
 
 // Pre-roll / mid-roll commercials players fetch next to the programme (IMA, VAST, TVC...).
-const AD_URL = /(^|[./_-])(ads?|adv|advert\w*|tvc|vast|vmap|preroll|midroll|postroll|commercials?|quangcao)([./_?=-]|$)|doubleclick|googlesyndication|imasdk|adservice|adnxs|\/ad[sx]?\//i;
+const AD_URL = /(^|[./_-])(ads?|adv|advert\w*|tvc|vast|vmap|preroll|midroll|postroll|commercials?|quangcao)([./_?=-]|$)|doubleclick|googlesyndication|imasdk|adservice|adnxs|trafficjunky|adtng\.com|\/ad[sx]?\//i;
 function isAd(url) {
   try {
     const u = new URL(url);
@@ -378,7 +395,7 @@ async function inspectHls(tabId, item) {
     if (!text.includes("#EXT-X-STREAM-INF")) {
       const segs = lines.filter((l) => l && !l.startsWith("#"));
       if (segs.length && segs.every((l) => /\.(vtt|webvtt|srt|ttml|dfxp)(\?|$)/i.test(l))) return drop();
-      item.duration = lines.reduce((a, l) => a + (+(/^#EXTINF:([\d.]+)/.exec(l)?.[1]) || 0), 0);
+      item.duration = item.duration || lines.reduce((a, l) => a + (+(/^#EXTINF:([\d.]+)/.exec(l)?.[1]) || 0), 0);
       // Audio-only rendition: label it as such.
       if (segs.length && /\/(audio|aac|mp4a)[^/]*\//i.test(item.url)) item.audio = true;
       return;
@@ -408,11 +425,149 @@ async function inspectHls(tabId, item) {
   } catch {}
 }
 
+// ------------------------------------------------------------------ media declared by the page
+// While a pre-roll commercial plays, the programme has not been requested yet: the network
+// only shows the commercial. The player's own configuration already names the programme.
+
+// Runs in the page (MAIN world). Returns {streams: [{url, kind, height, mime}], duration, sure};
+// "sure" when it is a player's configuration and not just page metadata.
+async function readDeclaredMedia() {
+  const streams = [];
+  const add = (u, type, height) => {
+    try {
+      const url = new URL(u, location.href);
+      if (!/^https?:$/.test(url.protocol)) return false;
+      const ext = /\.(m3u8|mpd|mp4|m4v|webm|mkv|mov|flv)$/i.exec(url.pathname)?.[1].toLowerCase();
+      const t = String(type || "").toLowerCase();
+      const kind = ext === "m3u8" || (!ext && /hls|mpegurl/.test(t)) ? "hls" : ext === "mpd" || (!ext && /dash/.test(t)) ? "dash" : ext ? "file" : null;
+      if (!kind) return false;
+      if (!streams.some((s) => s.url === url.href)) {
+        streams.push({ url: url.href, kind, height: parseInt(height, 10) || 0, mime: kind === "file" ? `video/${ext === "m4v" ? "mp4" : ext}` : "" });
+      }
+      return true;
+    } catch { return false; }
+  };
+  // The JSON array starting at text[from], brackets inside strings ignored.
+  const arrayAt = (text, from) => {
+    let depth = 0, str = false;
+    for (let i = from; i < text.length; i++) {
+      const c = text[i];
+      if (str) {
+        if (c === "\\") i++;
+        else if (c === '"') str = false;
+      } else if (c === '"') str = true;
+      else if (c === "[") depth++;
+      else if (c === "]" && --depth === 0) {
+        try { return JSON.parse(text.slice(from, i + 1)); } catch { return null; }
+      }
+    }
+    return null;
+  };
+
+  let duration = 0;
+  // "mediaDefinitions" of MindGeek/Aylo players (Pornhub, YouPorn, RedTube, Tube8...).
+  for (const s of document.querySelectorAll("script:not([src])")) {
+    const text = s.textContent;
+    const at = /["']?mediaDefinitions?["']?\s*:\s*\[/.exec(text);
+    const defs = at && arrayAt(text, at.index + at[0].length - 1);
+    if (!Array.isArray(defs)) continue;
+    const adaptive = [];
+    const read = async (list, follow) => {
+      for (const d of list) {
+        if (!d || typeof d.videoUrl !== "string" || !d.videoUrl) continue;
+        let u;
+        try { u = new URL(d.videoUrl, location.href); } catch { continue; }
+        const direct = /\.(m3u8|mpd|mp4|webm)$/i.test(u.pathname);
+        if (!direct) {
+          // An address of this site that answers with the real list.
+          if (!follow || u.origin !== location.origin) continue;
+          try {
+            const r = await (await fetch(u.href, { credentials: "include", signal: AbortSignal.timeout(4000) })).json();
+            if (Array.isArray(r)) await read(r, false);
+          } catch {}
+        } else if (Array.isArray(d.quality)) adaptive.push(d);
+        else add(u.href, d.format, d.quality);
+      }
+    };
+    await read(defs, true);
+    // All qualities in one playlist: only needed when they are not listed one by one.
+    if (!streams.length) for (const d of adaptive) add(d.videoUrl, d.format, 0);
+    if (streams.length) {
+      duration = +(/["']?video_duration["']?\s*:\s*["']?(\d+)/.exec(text)?.[1]) || 0;
+      break;
+    }
+  }
+
+  if (!streams.length) {
+    try {
+      const it = window.jwplayer?.().getPlaylistItem?.();
+      for (const x of it?.allSources || it?.sources || []) add(x.file, x.type, /^(\d{3,4})p?\b/i.exec(x.label || "")?.[1]);
+      if (!streams.length && it?.file) add(it.file, it.type, 0);
+    } catch {}
+  }
+  const sure = streams.length > 0;
+
+  // Metadata for search engines; a page describing several videos says nothing about this one.
+  const found = [];
+  const walk = (o) => {
+    if (!o || typeof o !== "object") return;
+    if ([].concat(o["@type"]).includes("VideoObject")) found.push(o);
+    Object.values(o).forEach(walk);
+  };
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { walk(JSON.parse(s.textContent)); } catch {}
+  }
+  const ld = found.length === 1 ? found[0] : null;
+  const metas = (p) => [...document.querySelectorAll(`meta[property="${p}"]`)].map((m) => m.content);
+  if (!sure) {
+    if (ld?.contentUrl) add(ld.contentUrl, ld.encodingFormat, 0);
+    for (const u of [...metas("og:video:secure_url"), ...metas("og:video:url"), ...metas("og:video")]) add(u, "", 0);
+  }
+  if (!duration) {
+    const d = /^P(?:T|0*DT)(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(ld?.duration || "");
+    duration = +metas("video:duration")[0] || (d ? (+d[1] || 0) * 3600 + (+d[2] || 0) * 60 + (+d[3] || 0) : 0);
+  }
+  return { streams, duration, sure };
+}
+
+/// Add what the page declares to the media of the tab. Returns {streams, duration, sure}.
+async function collectDeclared(tab, frameId) {
+  const none = { streams: [], duration: 0, sure: false };
+  if (!tab?.id || isYouTube(tab.url)) return none;
+  let info;
+  try {
+    const target = frameId == null ? { tabId: tab.id, allFrames: true } : { tabId: tab.id, frameIds: [frameId] };
+    const results = await chrome.scripting.executeScript({ target, world: "MAIN", func: readDeclaredMedia });
+    const all = results.map((r) => r.result).filter((r) => r?.streams?.length);
+    info = all.find((r) => r.sure) || all[0];
+  } catch {}
+  if (!info) return none;
+  const streams = info.streams.filter((s) => !isAd(s.url));
+  // Addresses are signed anew on every read: the fresh ones replace the old.
+  const paths = new Set(streams.map((s) => playlistKey(s.url)));
+  media.set(tab.id, (media.get(tab.id) || []).filter((m) => !m.declared && !paths.has(playlistKey(m.url))));
+  // Worst first: addMedia puts each one in front.
+  for (const s of [...streams].sort((a, b) => a.height - b.height)) {
+    addMedia(tab.id, { ...s, key: s.url, size: 0, time: Date.now(), duration: info.duration, declared: true, sure: info.sure });
+  }
+  return { ...info, streams };
+}
+
+/// The <video> plays a plain file that is not what the page declares: a commercial.
+function isPreroll(src, duration, declared) {
+  if (!/^https?:/i.test(src || "") || !declared.streams.length) return false;
+  if (declared.streams.some((s) => playlistKey(s.url) === playlistKey(src))) return false;
+  if (!(duration > 0) || !(declared.duration > 0)) return false;
+  // Metadata may describe another video of the page: only a much shorter clip counts then.
+  return declared.sure ? Math.abs(duration - declared.duration) > Math.max(2, declared.duration * 0.05) : duration < declared.duration / 2;
+}
+
 /// Menu entries for the detected media of a tab (best first), as {label, item}.
 function mediaChoices(list) {
   const out = [];
   for (const m of list) {
-    if (m.kind === "hls" && m.variants?.length) {
+    // A declared quality has a playlist of its own: nothing to pick inside it.
+    if (m.kind === "hls" && m.variants?.length && !(m.declared && m.height)) {
       for (const v of m.variants) {
         const q = v.height ? `${v.height}p` : `${Math.round(v.bandwidth / 1000)} kbps`;
         // The master is downloaded with the picked height, so that a separate audio
@@ -423,14 +578,15 @@ function mediaChoices(list) {
     } else {
       const ext = (m.mime || "video/mp4").split("/")[1].toUpperCase().replace(/^MP4$/, m.audio ? "M4A" : "MP4");
       const hls = m.audio ? `${chrome.i18n.getMessage("audioOnly")} (HLS)` : m.height ? `HLS ${m.height}p` : "HLS (m3u8)";
-      const label = m.kind === "hls" ? hls : m.kind === "dash" ? "DASH (mpd)" : m.audio ? `${chrome.i18n.getMessage("audioOnly")} ${ext}` : ext;
+      const label = m.kind === "hls" ? hls : m.kind === "dash" ? "DASH (mpd)" : m.audio ? `${chrome.i18n.getMessage("audioOnly")} ${ext}` : m.height ? `${ext} ${m.height}p` : ext;
       const extra = m.duration ? ` – ${fmtDuration(m.duration)}` : m.size ? fmtMB(m.size) : "";
-      out.push({ label: `${label}${extra}`, item: m });
+      out.push({ label: `${label}${extra}`, item: { ...m, variants: undefined, children: undefined } });
     }
   }
-  // What the player plays first (longest), then other streams, then whole files by size.
-  const rank = (c) => (c.item.player ? 0 : c.item.kind === "file" ? 2 : 1);
-  return out.sort((a, b) => rank(a) - rank(b) || (b.item.duration || 0) - (a.item.duration || 0) || (b.item.size || 0) - (a.item.size || 0));
+  // What the player plays or is configured with first (longest), then other streams, then
+  // whole files by size. Files named by page metadata are often a low quality.
+  const rank = (c) => (c.item.player || c.item.sure ? 0 : c.item.kind === "file" ? 2 : 1);
+  return out.sort((a, b) => rank(a) - rank(b) || (b.item.duration || 0) - (a.item.duration || 0) || (b.item.height || 0) - (a.item.height || 0) || (b.item.size || 0) - (a.item.size || 0));
 }
 
 chrome.tabs.onUpdated.addListener((tabId, change) => {
@@ -447,7 +603,7 @@ function fmtDuration(s) {
 
 function downloadMedia(m, tab) {
   const title = safeTitle(tab?.title);
-  const name = m.kind === "hls" || m.kind === "dash" ? `${title}.mp4` : nameFromUrl(m.url) || `${title}.${(m.mime || "video/mp4").split("/")[1] || "mp4"}`;
+  const name = m.kind === "hls" || m.kind === "dash" ? `${title}.mp4` : m.declared ? `${title}.${extOf(nameFromUrl(m.url)) || "mp4"}` : nameFromUrl(m.url) || `${title}.${(m.mime || "video/mp4").split("/")[1] || "mp4"}`;
   return sendDownload({ url: m.url, kind: m.kind, referer: m.referer || tab?.url, filename: name, size: m.size, mime: m.mime, pageTitle: tab?.title, playlist: m.playlist, format: m.format });
 }
 
@@ -535,6 +691,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       skipUntil = Date.now() + 4000;
       break;
     case "getMedia":
+      if (msg.declared) {
+        // The popup: also what the page declares, its player's configuration first.
+        chrome.tabs.get(msg.tabId).then((t) => collectDeclared(t, null)).catch(() => {}).then(() => {
+          const list = media.get(msg.tabId) || [];
+          reply({ list: [...list.filter((m) => m.sure), ...list.filter((m) => !m.sure)] });
+        });
+        return true;
+      }
       reply({ list: media.get(msg.tabId ?? tab?.id) || [], showButton: config.showVideoButton && connected && localEnabled });
       break;
     case "downloadMedia":
@@ -559,9 +723,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       break;
     }
     case "mediaMenu": {
-      const list = media.get(tab?.id) || [];
-      reply({ choices: mediaChoices(list).slice(0, 15), srcIsAd: !!msg.src && isAd(msg.src) });
-      break;
+      collectDeclared(tab, sender.frameId || 0).then((declared) => {
+        const preroll = isPreroll(msg.src, msg.duration, declared);
+        const list = (media.get(tab?.id) || []).filter((m) => !preroll || m.declared || playlistKey(m.url) !== playlistKey(msg.src));
+        reply({ choices: mediaChoices(list).slice(0, 15), srcIsAd: !!msg.src && (isAd(msg.src) || preroll), declared: declared.streams.length > 0 });
+      });
+      return true;
     }
     case "ytdlpPage": {
       // Any page yt-dlp knows (Facebook, TikTok, X, Vimeo...): best video + audio.

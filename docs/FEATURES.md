@@ -74,7 +74,7 @@ Ký hiệu: ✅ đã xong · ⏸ hoãn · ⬜ chưa làm.
 | ✅ | Phát hiện video + nút "Tải video này" | HLS + file trực tiếp, menu chọn chất lượng |
 | ✅ | YouTube: menu chất lượng 2160p…144p, chỉ âm thanh | đọc định dạng từ player, tải bằng yt-dlp |
 | ✅ | Đọc playlist player đang phát (hls.js, blob:) | trang mã hóa playlist vẫn bắt được |
-| ✅ | Bỏ qua video quảng cáo, playlist phụ đề | |
+| ✅ | Bỏ qua video quảng cáo, playlist phụ đề | đọc cấu hình player nên có link video chính ngay khi quảng cáo đầu đang chạy |
 | ✅ | "Tải trang này bằng yt-dlp" kèm cookie của trang | khi không bắt được luồng nào |
 | ✅ | Mang theo cookie, referer, user-agent | |
 | ✅ | Bỏ qua địa chỉ theo mẫu (ví dụ `*.update.microsoft.com/*`) | |

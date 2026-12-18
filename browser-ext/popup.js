@@ -10,7 +10,7 @@ async function render() {
   $("#enabled").checked = s.localEnabled;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab?.id;
-  const { list } = await chrome.runtime.sendMessage({ type: "getMedia", tabId });
+  const { list } = await chrome.runtime.sendMessage({ type: "getMedia", tabId, declared: true });
   const box = $("#media");
   box.innerHTML = "";
   if (!list.length) {
@@ -22,7 +22,7 @@ async function render() {
     const name = document.createElement("span");
     let n = it.url;
     try { n = decodeURIComponent(new URL(it.url).pathname.split("/").pop()) || it.url; } catch {}
-    name.textContent = `${it.kind === "hls" ? "HLS" : it.kind === "dash" ? "DASH" : (it.mime || "").split("/")[1] || "file"} · ${n}`;
+    name.textContent = `${it.kind === "hls" ? "HLS" : it.kind === "dash" ? "DASH" : (it.mime || "").split("/")[1] || "file"}${it.height ? ` ${it.height}p` : ""} · ${n}`;
     name.title = it.url;
     const b = document.createElement("button");
     b.textContent = chrome.i18n.getMessage("dl");

@@ -126,16 +126,17 @@
     if (isYouTube && youTubeId()) return onYouTubeClick();
     // The <video> address itself, when it is a plain file (and not a commercial).
     const src = current && (current.currentSrc || current.src);
-    const res = await send({ type: "mediaMenu", src });
+    const res = await send({ type: "mediaMenu", src, duration: current?.duration || 0 });
     if (!res) return;
-    const { choices, srcIsAd } = res;
+    const { choices, srcIsAd, declared } = res;
     const entries = choices.map(({ label, item }) => {
       let name = "";
       try { name = decodeURIComponent(new URL(item.url).pathname.split("/").pop()); } catch {}
       return { text: name && item.kind === "file" ? `${label} – ${name}` : label, tip: item.url, run: () => download(item) };
     });
     if (src && !srcIsAd && /^https?:/i.test(src) && !choices.some((c) => c.item.url === src)) {
-      entries.unshift({ text: `${msg("thisVideo")} – ${src.split("?")[0].split("/").pop()}`, tip: src, run: () => download({ url: src, direct: true }) });
+      // Below what the page declares: the player may still be showing a commercial.
+      entries[declared ? "push" : "unshift"]({ text: `${msg("thisVideo")} – ${src.split("?")[0].split("/").pop()}`, tip: src, run: () => download({ url: src, direct: true }) });
     }
     // Fallback for sites whose player hides its streams: let yt-dlp read the page.
     entries.push({ text: msg("viaYtdlp"), run: async () => checkOk(await send({ type: "ytdlpPage", url: location.href })) });
