@@ -113,6 +113,30 @@ pub fn total_from_content_range(v: &str) -> Option<u64> {
     v.rsplit('/').next()?.trim().parse().ok()
 }
 
+/// Sent when a server hangs up on the normal User-Agent: some cut off clients that claim to
+/// be a browser without behaving like one.
+pub const PLAIN_USER_AGENT: &str = concat!("CMBCoreDownloader/", env!("CARGO_PKG_VERSION"));
+
+/// [`probe`], retried once with [`PLAIN_USER_AGENT`] if the server closed the connection
+/// instead of answering. `params` keeps the user agent that worked.
+pub async fn probe_any_agent(client: &Client, url: &str, params: &mut ReqParams) -> Result<ProbeInfo> {
+    match probe(client, url, params).await {
+        // Connected and sent, but no answer: not a connect error, not a timeout.
+        Err(Error::Http(e)) if e.is_request() && !e.is_connect() && !e.is_timeout() => {
+            let plain = ReqParams { user_agent: PLAIN_USER_AGENT.into(), ..params.clone() };
+            match probe(client, url, &plain).await {
+                Ok(info) => {
+                    tracing::info!("server hangs up on the browser user agent; using {PLAIN_USER_AGENT}");
+                    *params = plain;
+                    Ok(info)
+                }
+                Err(_) => Err(Error::Http(e)),
+            }
+        }
+        r => r,
+    }
+}
+
 /// Ask the server about the file with a `Range: bytes=0-` GET and drop the body.
 pub async fn probe(client: &Client, url: &str, params: &ReqParams) -> Result<ProbeInfo> {
     let resp = params.get_range(client, url, 0, None).send().await?;

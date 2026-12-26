@@ -38,6 +38,11 @@ impl Error {
         matches!(self, Error::Status(401 | 403 | 404 | 410) | Error::RemoteChanged)
     }
 
+    /// The server turned this connection away, typically because too many are open.
+    pub fn is_refusal(&self) -> bool {
+        matches!(self, Error::Status(429 | 503 | 509))
+    }
+
     /// Errors that are worth retrying on another connection attempt.
     pub fn is_transient(&self) -> bool {
         match self {

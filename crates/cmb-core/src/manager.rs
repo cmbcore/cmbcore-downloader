@@ -254,11 +254,11 @@ impl Manager {
     pub async fn probe(&self, url: &str, referer: Option<String>, cookies: Option<String>, user_agent: Option<String>) -> Result<ProbeInfo> {
         let s = self.settings();
         let ua = user_agent.filter(|u| !u.is_empty()).unwrap_or_else(|| s.user_agent.clone());
-        let params = ReqParams { referer, cookies, user_agent: ua, headers: vec![], auth: s.login_for(url) };
+        let mut params = ReqParams { referer, cookies, user_agent: ua, headers: vec![], auth: s.login_for(url) };
         if url.starts_with("ftp://") {
             return crate::ftp::probe(url, &params).await;
         }
-        http::probe(&self.client(), url, &params).await
+        http::probe_any_agent(&self.client(), url, &mut params).await
     }
 
     /// Category and default folder for a file name.
@@ -828,11 +828,11 @@ impl Manager {
     async fn run_file(self: &Arc<Self>, id: u64, token: CancellationToken) -> Result<Outcome> {
         let s = self.settings();
         let t = self.task(id).ok_or(Error::NotFound(id))?;
-        let params = ReqParams::from_task(&t, &s);
+        let mut params = ReqParams::from_task(&t, &s);
         let info = tokio::select! {
             _ = token.cancelled() => return Ok(Outcome::Cancelled),
             r = async {
-                if t.url.starts_with("ftp://") { crate::ftp::probe(&t.url, &params).await } else { http::probe(&self.client(), &t.url, &params).await }
+                if t.url.starts_with("ftp://") { crate::ftp::probe(&t.url, &params).await } else { http::probe_any_agent(&self.client(), &t.url, &mut params).await }
             } => r?,
         };
 

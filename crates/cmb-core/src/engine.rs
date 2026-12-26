@@ -3,6 +3,9 @@
 //! The file is split into segments. Each worker owns one segment at a time; when a worker
 //! runs out of work it takes over the second half of the largest remaining segment
 //! (that is what keeps every connection busy until the very end).
+//!
+//! A server that allows only a few connections refuses the others (429/503). Those workers
+//! leave and the accepted ones do the rest; the last worker always stays and retries.
 
 use crate::error::{Error, Result};
 use crate::http::ReqParams;
@@ -12,7 +15,7 @@ use crate::util::write_at;
 use futures_util::StreamExt;
 use reqwest::{Client, StatusCode};
 use std::fs::File;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::JoinSet;
@@ -32,6 +35,9 @@ pub struct Shared {
     pub slots: Mutex<Vec<Slot>>,
     /// Bytes received since start (for speed calculation).
     pub received: AtomicU64,
+    /// Workers still running. Only changed while `slots` is locked, so that a worker never
+    /// leaves unfinished work behind counting on another one that is leaving too.
+    workers: AtomicUsize,
 }
 
 impl Shared {
@@ -39,6 +45,7 @@ impl Shared {
         Self {
             slots: Mutex::new(segs.iter().map(|&seg| Slot { seg, active: false }).collect()),
             received: AtomicU64::new(0),
+            workers: AtomicUsize::new(0),
         }
     }
     pub fn segments(&self) -> Vec<Segment> {
@@ -100,6 +107,7 @@ pub async fn run(ctx: Arc<Ctx>, shared: Arc<Shared>) -> Result<Outcome> {
     // An internal token lets one worker's fatal error stop the others.
     let stop = ctx.cancel.child_token();
     let workers = if ctx.resumable { ctx.connections.max(1) } else { 1 };
+    shared.workers.store(workers, Ordering::Relaxed);
     let mut set = JoinSet::new();
     for _ in 0..workers {
         let (ctx, shared, stop) = (ctx.clone(), shared.clone(), stop.clone());
@@ -125,9 +133,34 @@ pub async fn run(ctx: Arc<Ctx>, shared: Arc<Shared>) -> Result<Outcome> {
     if complete { Ok(Outcome::Completed) } else { Err(Error::UnexpectedEof) }
 }
 
-/// Pick the next piece of work: an idle unfinished segment, or half of the largest active one.
+/// Pick the next piece of work, or sign the worker off when there is none left.
 fn claim(shared: &Shared, resumable: bool) -> Option<usize> {
     let mut slots = shared.slots.lock().unwrap();
+    let mut work = pick(&mut slots, resumable);
+    if let (Some(i), true, 1) = (work, resumable, shared.workers.load(Ordering::Relaxed)) {
+        work = Some(join_following(&mut slots, i));
+    }
+    if work.is_none() {
+        shared.workers.fetch_sub(1, Ordering::Relaxed);
+    }
+    work
+}
+
+/// The only worker left takes the untouched segments right after its own in one request:
+/// every extra request is another chance to be refused. Returns the new index of `i`.
+fn join_following(slots: &mut Vec<Slot>, mut i: usize) -> usize {
+    while let Some(j) = slots.iter().position(|s| !s.active && s.seg.start == slots[i].seg.end && s.seg.pos == s.seg.start && !s.seg.is_complete()) {
+        slots[i].seg.end = slots[j].seg.end;
+        slots.remove(j);
+        if j < i {
+            i -= 1;
+        }
+    }
+    i
+}
+
+/// An idle unfinished segment, or half of the largest active one.
+fn pick(slots: &mut Vec<Slot>, resumable: bool) -> Option<usize> {
     if let Some(i) = slots.iter().position(|s| !s.active && !s.seg.is_complete()) {
         if !resumable && slots[i].seg.pos != slots[i].seg.start {
             // No Range support: the only way to continue is from the beginning.
@@ -155,8 +188,16 @@ fn claim(shared: &Shared, resumable: bool) -> Option<usize> {
     Some(slots.len() - 1)
 }
 
-fn release(shared: &Shared, i: usize) {
-    shared.slots.lock().unwrap()[i].active = false;
+/// Give segment `i` back. With `leave`, also sign the worker off unless it is the last one;
+/// returns whether it was signed off.
+fn release(shared: &Shared, i: usize, leave: bool) -> bool {
+    let mut slots = shared.slots.lock().unwrap();
+    slots[i].active = false;
+    let leave = leave && shared.workers.load(Ordering::Relaxed) > 1;
+    if leave {
+        shared.workers.fetch_sub(1, Ordering::Relaxed);
+    }
+    leave
 }
 
 async fn worker(ctx: Arc<Ctx>, shared: Arc<Shared>, stop: CancellationToken) -> Result<()> {
@@ -174,7 +215,11 @@ async fn worker(ctx: Arc<Ctx>, shared: Arc<Shared>, stop: CancellationToken) -> 
         };
         let Some(i) = claim(&shared, ctx.resumable) else { return Ok(()) };
         let res = fetch(&ctx, &shared, &stop, i).await;
-        release(&shared, i);
+        let refused = res.as_ref().is_err_and(Error::is_refusal);
+        if release(&shared, i, refused) {
+            tracing::info!("segment {i}: máy chủ từ chối thêm kết nối; giảm số kết nối");
+            return Ok(());
+        }
         match res {
             Ok(()) => failures = 0,
             Err(_) if stop.is_cancelled() => return Ok(()),
@@ -321,6 +366,33 @@ mod tests {
         assert_eq!(s.last().unwrap().end, 10 * MIN_SPLIT);
         assert_eq!(initial_segments(Some(100), true, 8).len(), 1);
         assert_eq!(initial_segments(None, false, 8)[0].end, u64::MAX);
+    }
+
+    #[test]
+    fn last_worker_never_leaves() {
+        let shared = Shared::new(&initial_segments(Some(8 * MIN_SPLIT), true, 2));
+        shared.workers.store(2, Ordering::Relaxed);
+        let (a, b) = (claim(&shared, true).unwrap(), claim(&shared, true).unwrap());
+        assert!(release(&shared, a, true));
+        assert!(!release(&shared, b, true));
+        assert!(claim(&shared, true).is_some());
+    }
+
+    #[test]
+    fn only_worker_joins_untouched_segments() {
+        let seg = |start, end, pos| Segment { start, end, pos };
+        // Out of order (as after splits); the last one was already started.
+        let shared = Shared::new(&[seg(20, 30, 20), seg(0, 10, 4), seg(10, 20, 10), seg(30, 40, 35)]);
+        shared.slots.lock().unwrap()[0].active = true; // not yet available
+        shared.workers.store(1, Ordering::Relaxed);
+        let i = claim(&shared, true).unwrap();
+        assert_eq!(shared.segments(), [seg(20, 30, 20), seg(0, 20, 4), seg(30, 40, 35)]);
+        assert_eq!(i, 1);
+        shared.slots.lock().unwrap()[0].active = false;
+        release(&shared, i, false);
+        let mut slots = shared.slots.lock().unwrap();
+        assert_eq!(join_following(&mut slots, 1), 0);
+        assert_eq!(slots.iter().map(|s| s.seg).collect::<Vec<_>>(), [seg(0, 30, 4), seg(30, 40, 35)]);
     }
 
     #[test]
