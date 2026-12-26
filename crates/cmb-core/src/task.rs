@@ -61,6 +61,16 @@ pub struct StreamState {
     pub done: bool,
 }
 
+impl Task {
+    /// The task as written to disk: a YouTube session (a Google login) stays in memory.
+    pub fn for_disk(mut self) -> Self {
+        if self.kind == DownloadKind::Ytdlp && crate::ytdlp::is_youtube(&self.url) {
+            self.cookies = None;
+        }
+        self
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {

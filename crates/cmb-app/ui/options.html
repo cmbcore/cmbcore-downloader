@@ -32,6 +32,8 @@
     <label><input type="checkbox" data-k="showVideoButton"> Hiện nút “Tải video này” trên trang web</label>
     <div class="row"><span class="lbl">Đường dẫn ffmpeg (tùy chọn)</span><input type="text" data-k="ffmpegPath" class="grow" placeholder="Để trống: dùng ffmpeg.exe cạnh ứng dụng hoặc trong PATH, nếu không có sẽ tự tải về"></div>
     <div class="row"><span class="lbl">Đường dẫn yt-dlp (tùy chọn)</span><input type="text" data-k="ytdlpPath" class="grow" placeholder="Để trống: CMBCore tự tải và tự cập nhật yt-dlp (dùng cho YouTube)"></div>
+    <label><input type="checkbox" data-k="youtubeSession"> Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt</label>
+    <div class="muted">Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.</div>
   </div></div>
 
   <div class="page" id="integration"><div class="col">

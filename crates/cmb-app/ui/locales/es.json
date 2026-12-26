@@ -448,5 +448,10 @@
  "Đang ghép hình và âm thanh...": "Uniendo vídeo y audio...",
  "Đang tải ffmpeg ({0}%)...": "Descargando ffmpeg ({0}%)...",
  "Đang tải ffmpeg...": "Descargando ffmpeg...",
- "Âm thanh": "Audio"
+ "Âm thanh": "Audio",
+ "Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt": "Cuando YouTube bloquee una descarga por sospecha de bot: reintentar con la sesión de YouTube del navegador",
+ "Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.": "Solo se usa si hay bloqueo. La sesión incluye tu cuenta de Google; YouTube puede restringir o suspender la cuenta si descargas mucho, así que usa una cuenta secundaria.",
+ "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube está bloqueando la descarga por sospecha de bot. Inténtalo más tarde o activa la opción de usar la sesión de YouTube del navegador en Opciones → General, elimina esta descarga e iníciala de nuevo desde el navegador.",
+ "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube está bloqueando la descarga por sospecha de bot y esta descarga no tiene sesión de YouTube. Elimínala e iníciala de nuevo desde el navegador.",
+ "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.": "YouTube sigue bloqueando la descarga incluso con la sesión del navegador. Comprueba que el vídeo se reproduce en el navegador e inténtalo más tarde."
 }

@@ -1,7 +1,7 @@
 // CMBCore Downloader Integration – background service worker.
 const HOST = "com.cmbcore.downloader";
 const DEFAULT_CONFIG = {
-  enabled: true, captureAll: false, minSize: 0, blacklist: [], skipKey: "alt", showVideoButton: true,
+  enabled: true, captureAll: false, minSize: 0, blacklist: [], skipKey: "alt", showVideoButton: true, youtubeSession: false,
   captureExts: "3gp 7z aac ace aif apk arj asf avi bin bz2 exe gz gzip img iso lzh m4a m4v mkv mov mp3 mp4 mpa mpe mpeg mpg msi msu ogg ogv pdf plj pps ppt qt r0* r1* ra rar rm rmvb sea sit sitx tar tif tiff wav webm wma wmv xz z zip".split(" "),
 };
 
@@ -127,9 +127,9 @@ const safeTitle = (t) => (t || "video").replace(/[\\/:*?"<>|]+/g, " ").replace(/
 async function sendDownload({ url, referer, filename, size, mime, kind, pageTitle, silent, format, playlist }) {
   return send({
     type: "download", url, kind: kind || "file", referer: referer || null,
-    // yt-dlp fetches YouTube itself: that session is never handed over. Other sites get
-    // the page's cookies (videos behind a login).
-    cookies: kind === "ytdlp" && isYouTube(url) ? null : await cookiesFor(url),
+    // The page's cookies (videos behind a login). The YouTube session is only handed over
+    // when the user allowed it in the app, which uses it if YouTube suspects a bot.
+    cookies: kind === "ytdlp" && isYouTube(url) && !config.youtubeSession ? null : await cookiesFor(url),
     userAgent: navigator.userAgent, filename: filename || null, size: size > 0 ? size : null, mime: mime || null,
     pageTitle: pageTitle || null, silent: !!silent, format: format || null, playlist: playlist || null,
   });

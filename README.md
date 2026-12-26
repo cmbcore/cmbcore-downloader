@@ -141,7 +141,7 @@ Translations live in `crates/cmb-app/ui/locales/<code>.json` (keys are the Vietn
 
 - DRM-protected streams (Widevine, PlayReady, SAMPLE-AES) are not supported, by design. This includes paid content on many streaming services.
 - Live streams are not supported yet.
-- Sites that require a login need you to be signed in in the browser; the extension passes the page's cookies to the app (never for YouTube).
+- Sites that require a login need you to be signed in in the browser; the extension passes the page's cookies to the app. YouTube cookies are not passed unless you turn that on in **Options → General**; they are then used only when YouTube blocks a download as a suspected bot, are never saved in the download list or backups, and the temporary file given to yt-dlp is deleted afterwards. YouTube may restrict or ban accounts used this way, so use a secondary account.
 
 ## Contributing
 

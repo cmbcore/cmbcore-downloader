@@ -117,6 +117,8 @@ pub struct Settings {
     pub ffmpeg_path: String,
     /// yt-dlp used for YouTube; empty = the copy CMBCore downloads and keeps updated.
     pub ytdlp_path: String,
+    /// When YouTube refuses a download as a bot, retry with the browser's YouTube session.
+    pub youtube_session: bool,
     pub sound_enabled: bool,
     pub notify_enabled: bool,
     pub taskbar_progress: bool,
@@ -166,6 +168,7 @@ impl Default for Settings {
             language: "vi".into(),
             ffmpeg_path: String::new(),
             ytdlp_path: String::new(),
+            youtube_session: false,
             sound_enabled: true,
             notify_enabled: true,
             taskbar_progress: true,

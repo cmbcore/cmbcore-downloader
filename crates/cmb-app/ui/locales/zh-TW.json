@@ -448,5 +448,10 @@
  "Đang ghép hình và âm thanh...": "正在合併影像和音訊...",
  "Đang tải ffmpeg ({0}%)...": "正在下載 ffmpeg（{0}%）...",
  "Đang tải ffmpeg...": "正在下載 ffmpeg...",
- "Âm thanh": "音訊"
+ "Âm thanh": "音訊",
+ "Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt": "當 YouTube 因懷疑是機器人而封鎖下載時：使用瀏覽器的 YouTube 工作階段重試",
+ "Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.": "僅在被封鎖時使用。此工作階段包含您的 Google 登入；大量下載可能導致帳號受限或停權，建議使用備用帳號。",
+ "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube 懷疑是機器人，正在封鎖下載。請稍後重試，或在「選項 → 一般」中啟用瀏覽器的 YouTube 工作階段，刪除此下載後從瀏覽器重新下載。",
+ "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube 懷疑是機器人，正在封鎖下載，且此下載沒有 YouTube 工作階段。請刪除後從瀏覽器重新下載。",
+ "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.": "即使使用瀏覽器工作階段，YouTube 仍封鎖下載。請確認影片能在瀏覽器中播放，然後稍後重試。"
 }

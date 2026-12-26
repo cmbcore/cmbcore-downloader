@@ -72,6 +72,8 @@ pub struct ExtConfig {
     /// URL patterns (`*` wildcard) never captured, e.g. `*.update.microsoft.com/*`.
     #[serde(default)]
     pub skip_urls: Vec<String>,
+    /// Hand over the YouTube cookies with YouTube downloads (used if YouTube suspects a bot).
+    pub youtube_session: bool,
 }
 
 /// Messages travelling towards the extension.

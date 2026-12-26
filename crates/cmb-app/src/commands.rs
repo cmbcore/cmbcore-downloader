@@ -295,7 +295,7 @@ async fn backup(app: AppHandle) -> R<Option<String>> {
     let Some(p) = app.dialog().file().set_file_name(&name).add_filter("JSON", &["json"]).blocking_save_file() else { return Ok(None) };
     let p = p.into_path().map_err(err)?;
     let st = app.state::<AppState>();
-    let b = Backup { app: "CMBCore Downloader".into(), version: env!("CARGO_PKG_VERSION").into(), settings: st.mgr.settings(), tasks: st.mgr.tasks() };
+    let b = Backup { app: "CMBCore Downloader".into(), version: env!("CARGO_PKG_VERSION").into(), settings: st.mgr.settings(), tasks: st.mgr.tasks().into_iter().map(cmb_core::Task::for_disk).collect() };
     std::fs::write(&p, serde_json::to_vec_pretty(&b).map_err(err)?).map_err(err)?;
     Ok(Some(p.to_string_lossy().into_owned()))
 }

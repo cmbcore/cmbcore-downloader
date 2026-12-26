@@ -448,5 +448,10 @@
  "Đang ghép hình và âm thanh...": "Menggabungkan video dan audio...",
  "Đang tải ffmpeg ({0}%)...": "Mengunduh ffmpeg ({0}%)...",
  "Đang tải ffmpeg...": "Mengunduh ffmpeg...",
- "Âm thanh": "Audio"
+ "Âm thanh": "Audio",
+ "Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt": "Saat YouTube memblokir unduhan karena dicurigai bot: coba lagi dengan sesi YouTube dari browser",
+ "Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.": "Hanya dipakai saat diblokir. Sesi ini mencakup login Google Anda; YouTube dapat membatasi atau memblokir akun jika banyak mengunduh, jadi gunakan akun kedua.",
+ "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube memblokir unduhan karena dicurigai bot. Coba lagi nanti, atau aktifkan opsi memakai sesi YouTube dari browser di Opsi → Umum, hapus unduhan ini, lalu mulai lagi dari browser.",
+ "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube memblokir unduhan karena dicurigai bot dan unduhan ini tidak memiliki sesi YouTube. Hapus lalu mulai lagi dari browser.",
+ "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.": "YouTube masih memblokir unduhan meski memakai sesi browser. Pastikan video dapat diputar di browser, lalu coba lagi nanti."
 }

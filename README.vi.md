@@ -81,7 +81,7 @@ Giữ **Alt** khi bấm liên kết để trình duyệt tự tải. Tải video
 - Video có DRM (Widevine/PlayReady, SAMPLE-AES) không tải được (cố ý). Luồng trực tiếp (live) chưa hỗ trợ.
 - ffmpeg (để có file MP4 từ HLS và ghép hình với tiếng: DASH, HLS có âm thanh riêng, YouTube) được app tự tải về `%APPDATA%\CMBCore Downloader\tools\ffmpeg` khi máy chưa có. Nếu đã có `ffmpeg.exe` cạnh `cmb-app.exe`, trong PATH, hoặc khai báo trong Tùy chọn → Chung thì dùng bản đó.
 - yt-dlp được app tự quản lý trong `%APPDATA%\CMBCore Downloader\tools`; muốn dùng bản riêng thì khai báo đường dẫn trong Tùy chọn → Chung.
-- Trang cần đăng nhập: hãy đăng nhập trên trình duyệt, extension gửi cookie của trang cho app (riêng YouTube thì không).
+- Trang cần đăng nhập: hãy đăng nhập trên trình duyệt, extension gửi cookie của trang cho app. Riêng cookie YouTube chỉ được gửi khi bật tùy chọn trong Tùy chọn → Chung, chỉ dùng khi YouTube chặn tải vì nghi là bot, không lưu vào danh sách tải hay bản sao lưu, và file tạm đưa cho yt-dlp được xóa ngay sau đó. YouTube có thể hạn chế hoặc khóa tài khoản dùng theo cách này, nên dùng tài khoản phụ.
 - Thêm/sửa bản dịch: khóa là chuỗi tiếng Việt gốc, bản dịch nằm ở `crates/cmb-app/ui/locales/<mã>.json` (giữ nguyên `{0}`, `{1}` và thẻ HTML; test `every_locale_parses_and_keeps_placeholders` kiểm tra). Chuỗi của extension ở `browser-ext/_locales/<mã>/messages.json`.
 - Sau khi cập nhật code extension, bấm **Reload** extension trong `chrome://extensions` rồi tải lại các tab video đang mở.
 

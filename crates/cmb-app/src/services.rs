@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::broadcast::error::RecvError;
 
 pub fn start(app: &AppHandle) {
+    app.state::<AppState>().mgr.remove_leftover_cookie_files();
     forward_events(app.clone());
     pipe_server(app.clone());
     scheduler(app.clone());
@@ -34,6 +35,7 @@ pub fn ext_config(app: &AppHandle) -> ExtConfig {
         show_video_button: s.show_video_button,
         capture_all: state.mgr.refresh_target().is_some(),
         skip_urls: s.skip_urls.clone(),
+        youtube_session: s.youtube_session,
     }
 }
 

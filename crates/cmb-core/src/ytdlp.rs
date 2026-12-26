@@ -407,8 +407,26 @@ pub async fn run(job: &Job<'_>, cancel: &CancellationToken, mut on_event: impl F
     Err(Error::Other(format!("yt-dlp: {msg}")))
 }
 
+pub fn is_youtube(url: &str) -> bool {
+    let host = url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_ascii_lowercase)).unwrap_or_default();
+    ["youtube.com", "youtube-nocookie.com", "youtu.be"].iter().any(|d| host == *d || host.strip_suffix(d).is_some_and(|h| h.ends_with('.')))
+}
+
+/// "Sign in to confirm you're not a bot": the anonymous visitor is refused, not the video.
+/// (The apostrophe is left out: yt-dlp prints it in the console's code page.)
+pub fn is_bot_check(err: &Error) -> bool {
+    err.to_string().to_ascii_lowercase().contains("not a bot")
+}
+
+pub const BOT_CHECK_OFF: &str = "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.";
+pub const BOT_CHECK_NO_SESSION: &str = "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.";
+pub const BOT_CHECK_REFUSED: &str = "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.";
+
 /// Errors that a newer yt-dlp is likely to fix (YouTube changed something).
 pub fn needs_update(err: &Error) -> bool {
+    if is_bot_check(err) {
+        return false;
+    }
     let m = err.to_string().to_ascii_lowercase();
     ["403", "unable to extract", "sign in to confirm", "precondition", "nsig", "signature", "no video formats", "requested format is not available", "player"]
         .iter()
@@ -438,6 +456,20 @@ mod tests {
         assert_eq!(lines[0], "# Netscape HTTP Cookie File");
         assert!(lines[1].starts_with(".facebook.com\tTRUE\t/\tTRUE\t") && lines[1].ends_with("\tc_user\t42"));
         assert!(lines[2].ends_with("\txs\ta=b"));
+    }
+
+    #[test]
+    fn recognises_youtube_and_its_bot_check() {
+        for u in ["https://www.youtube.com/watch?v=x", "https://youtu.be/x", "https://music.youtube.com/x", "https://www.youtube-nocookie.com/embed/x"] {
+            assert!(is_youtube(u), "{u}");
+        }
+        for u in ["https://notyoutube.com/x", "https://youtube.com.evil.test/x", "https://vimeo.com/youtube.com"] {
+            assert!(!is_youtube(u), "{u}");
+        }
+        let bot = Error::Other("yt-dlp: [youtube] x: Sign in to confirm you\u{fffd}re not a bot.".into());
+        assert!(is_bot_check(&bot) && !needs_update(&bot));
+        let age = Error::Other("yt-dlp: [youtube] x: Sign in to confirm your age.".into());
+        assert!(!is_bot_check(&age) && needs_update(&age));
     }
 
     #[test]

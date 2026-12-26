@@ -448,5 +448,10 @@
  "Đang ghép hình và âm thanh...": "กำลังรวมภาพและเสียง...",
  "Đang tải ffmpeg ({0}%)...": "กำลังดาวน์โหลด ffmpeg ({0}%)...",
  "Đang tải ffmpeg...": "กำลังดาวน์โหลด ffmpeg...",
- "Âm thanh": "เสียง"
+ "Âm thanh": "เสียง",
+ "Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt": "เมื่อ YouTube บล็อกการดาวน์โหลดเพราะสงสัยว่าเป็นบอต: ลองใหม่ด้วยเซสชัน YouTube ของเบราว์เซอร์",
+ "Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.": "ใช้เฉพาะเมื่อถูกบล็อก เซสชันนี้รวมการเข้าสู่ระบบ Google ของคุณ YouTube อาจจำกัดหรือระงับบัญชีหากดาวน์โหลดมาก จึงควรใช้บัญชีสำรอง",
+ "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube กำลังบล็อกการดาวน์โหลดเพราะสงสัยว่าเป็นบอต ลองใหม่ภายหลัง หรือเปิดการใช้เซสชัน YouTube ของเบราว์เซอร์ใน ตัวเลือก → ทั่วไป แล้วลบรายการนี้และเริ่มใหม่จากเบราว์เซอร์",
+ "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube กำลังบล็อกการดาวน์โหลดเพราะสงสัยว่าเป็นบอต และรายการนี้ไม่มีเซสชัน YouTube ลบรายการนี้แล้วเริ่มใหม่จากเบราว์เซอร์",
+ "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.": "YouTube ยังบล็อกการดาวน์โหลดแม้ใช้เซสชันของเบราว์เซอร์ ตรวจสอบว่าวิดีโอเล่นในเบราว์เซอร์ได้ แล้วลองใหม่ภายหลัง"
 }

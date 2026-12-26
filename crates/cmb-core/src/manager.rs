@@ -245,7 +245,7 @@ impl Manager {
     }
 
     pub fn persist(&self) {
-        let snapshot = self.tasks();
+        let snapshot: Vec<Task> = self.tasks().into_iter().map(Task::for_disk).collect();
         self.store.save(&snapshot);
     }
 
@@ -1035,22 +1035,60 @@ impl Manager {
                 _ => url,
             }
         });
-        // The page's cookies (sites that need a login), as a file for yt-dlp.
-        let cookie_file = crate::ytdlp::tools_dir().join(format!("cookies-{id}.txt"));
-        let cookies = match t.cookies.as_deref().filter(|c| !c.trim().is_empty()) {
-            Some(c) => match ytdlp::write_cookie_file(&t.url, c, &cookie_file) {
-                Ok(()) => Some(cookie_file.clone()),
-                Err(e) => {
-                    tracing::warn!("cookie file: {e}");
-                    None
+        let header = t.cookies.as_deref().filter(|c| !c.trim().is_empty());
+        if !ytdlp::is_youtube(&t.url) {
+            return self.run_ytdlp_as(id, &t, &format, proxy, header, &token).await;
+        }
+        // YouTube: anonymous first. The browser's session is only used when the visitor is
+        // refused as a bot, and only if the user allowed it.
+        match self.run_ytdlp_as(id, &t, &format, proxy.clone(), None, &token).await {
+            Err(e) if ytdlp::is_bot_check(&e) => {
+                tracing::warn!("download {id}: {e}");
+                if !s.youtube_session {
+                    return Err(Error::Other(ytdlp::BOT_CHECK_OFF.into()));
                 }
-            },
-            None => None,
-        };
+                let Some(header) = header else {
+                    return Err(Error::Other(ytdlp::BOT_CHECK_NO_SESSION.into()));
+                };
+                tracing::info!("download {id}: retrying with the browser's YouTube session");
+                match self.run_ytdlp_as(id, &t, &format, proxy, Some(header), &token).await {
+                    Err(e) if ytdlp::is_bot_check(&e) => Err(Error::Other(ytdlp::BOT_CHECK_REFUSED.into())),
+                    other => other,
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// yt-dlp with the given `Cookie` header, handed over in a file that is removed afterwards.
+    async fn run_ytdlp_as(self: &Arc<Self>, id: u64, t: &Task, format: &str, proxy: Option<String>, cookies: Option<&str>, token: &CancellationToken) -> Result<Outcome> {
+        use crate::ytdlp;
+        let cookie_file = self.data_dir.join("tools").join(format!("cookies-{id}.txt"));
+        let cookies = cookies.and_then(|c| match ytdlp::write_cookie_file(&t.url, c, &cookie_file) {
+            Ok(()) => Some(cookie_file.clone()),
+            Err(e) => {
+                tracing::warn!("cookie file: {e}");
+                None
+            }
+        });
         let opts = ytdlp::Opts { proxy, cookies };
-        let res = self.run_ytdlp_with(id, &t, &format, &opts, &token).await;
+        let res = self.run_ytdlp_with(id, t, format, &opts, token).await;
         let _ = std::fs::remove_file(&cookie_file);
         res
+    }
+
+    /// Cookie files (`cookies-<id>.txt`) of downloads cut short by a crash or a shutdown.
+    /// Call it before any download starts.
+    pub fn remove_leftover_cookie_files(&self) {
+        for f in std::fs::read_dir(self.data_dir.join("tools")).into_iter().flatten().flatten() {
+            let name = f.file_name().to_string_lossy().into_owned();
+            let id = name.strip_prefix("cookies-").and_then(|n| n.strip_suffix(".txt"));
+            if id.is_some_and(|i| i.parse::<u64>().is_ok()) {
+                if let Err(e) = std::fs::remove_file(f.path()) {
+                    tracing::warn!("{name}: {e}");
+                }
+            }
+        }
     }
 
     async fn run_ytdlp_with(self: &Arc<Self>, id: u64, t: &Task, format: &str, opts: &crate::ytdlp::Opts, token: &CancellationToken) -> Result<Outcome> {

@@ -448,5 +448,10 @@
  "Đang ghép hình và âm thanh...": "Объединение видео и аудио...",
  "Đang tải ffmpeg ({0}%)...": "Загрузка ffmpeg ({0}%)...",
  "Đang tải ffmpeg...": "Загрузка ffmpeg...",
- "Âm thanh": "Аудио"
+ "Âm thanh": "Аудио",
+ "Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt": "Если YouTube блокирует загрузку, подозревая бота: повторить с сеансом YouTube из браузера",
+ "Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.": "Используется только при блокировке. Сеанс включает ваш вход в Google; при большом числе загрузок YouTube может ограничить или заблокировать аккаунт, поэтому используйте дополнительный аккаунт.",
+ "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube блокирует загрузку, подозревая бота. Повторите позже или включите использование сеанса YouTube из браузера в разделе «Параметры → Общие», удалите эту загрузку и запустите её снова из браузера.",
+ "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube блокирует загрузку, подозревая бота, а у этой загрузки нет сеанса YouTube. Удалите её и запустите снова из браузера.",
+ "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.": "YouTube блокирует загрузку даже с сеансом браузера. Проверьте, воспроизводится ли видео в браузере, и повторите позже."
 }

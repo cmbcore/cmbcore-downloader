@@ -448,5 +448,10 @@
  "Đang ghép hình và âm thanh...": "영상과 오디오를 합치는 중...",
  "Đang tải ffmpeg ({0}%)...": "ffmpeg 다운로드 중 ({0}%)...",
  "Đang tải ffmpeg...": "ffmpeg 다운로드 중...",
- "Âm thanh": "오디오"
+ "Âm thanh": "오디오",
+ "Khi YouTube chặn tải vì nghi là bot: thử lại bằng phiên YouTube của trình duyệt": "YouTube가 봇으로 의심하여 다운로드를 차단하면: 브라우저의 YouTube 세션으로 다시 시도",
+ "Chỉ dùng khi bị chặn. Phiên này gồm cả đăng nhập Google; YouTube có thể hạn chế hoặc khóa tài khoản nếu tải nhiều, nên dùng tài khoản phụ.": "차단된 경우에만 사용합니다. 세션에는 Google 로그인이 포함되며, 많이 다운로드하면 계정이 제한되거나 정지될 수 있으므로 보조 계정을 사용하세요.",
+ "YouTube đang chặn tải vì nghi là bot. Hãy thử lại sau, hoặc bật tùy chọn dùng phiên YouTube của trình duyệt trong Tùy chọn → Chung, xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube가 봇으로 의심하여 다운로드를 차단하고 있습니다. 나중에 다시 시도하거나 옵션 → 일반에서 브라우저의 YouTube 세션 사용을 켠 뒤, 이 다운로드를 삭제하고 브라우저에서 다시 시작하세요.",
+ "YouTube đang chặn tải vì nghi là bot và lượt tải này không có phiên YouTube. Hãy xóa lượt tải này rồi tải lại từ trình duyệt.": "YouTube가 봇으로 의심하여 다운로드를 차단하고 있으며 이 다운로드에는 YouTube 세션이 없습니다. 삭제한 뒤 브라우저에서 다시 시작하세요.",
+ "YouTube vẫn chặn tải dù đã dùng phiên của trình duyệt. Hãy kiểm tra video có phát được trên trình duyệt không, rồi thử lại sau.": "브라우저 세션을 사용해도 YouTube가 다운로드를 차단합니다. 브라우저에서 동영상이 재생되는지 확인한 뒤 나중에 다시 시도하세요."
 }
